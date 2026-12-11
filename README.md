@@ -32,18 +32,47 @@ Le bouton **Mises à jour** (flèche ⤓ en bas du menu) propose deux actions :
   [Releases](https://github.com/MikeyBoy0/Boite-outil/releases), remplace les fichiers et
   relance l'application. Vos modules et vos réglages sont conservés.
 
+Au démarrage, l'application vérifie discrètement s'il y a du nouveau. Si c'est le cas, une
+pastille apparaît sur le bouton. Cette vérification se coupe dans le même panneau
+(« Rechercher les mises à jour au démarrage »).
+
 Il faut une connexion à Internet pour la mise à jour. Le reste de l'application fonctionne
 hors ligne.
+
+> **Depuis la 1.1.0 ou la 1.1.1** : leur bouton « Mettre à jour l'application » ferme
+> l'application sans la remplacer. Téléchargez la 1.2.0 une fois à la main depuis
+> Releases : les mises à jour suivantes se font ensuite toutes seules.
+
+## Vérifier le téléchargement
+
+L'application n'est pas signée numériquement : Windows SmartScreen peut afficher
+« Windows a protégé votre ordinateur ». Cliquez sur « Informations complémentaires » puis
+« Exécuter quand même ». Pour vérifier que le fichier est bien celui publié ici, comparez
+son empreinte SHA-256 :
+
+```powershell
+Get-FileHash .\Boite-a-outils-1.2.0-win-x64.zip -Algorithm SHA256
+```
+
+| Fichier (version 1.2.0) | SHA-256 |
+|---|---|
+| `Boite-a-outils-1.2.0-win-x64.zip` | `1fa680e1f73f933b42fc64c4f82bd7b55d594ac0341f071414c0b6e90e548ba2` |
+| `Boite-a-outils-navigateur.html` | `1132b8b318f3d9865788767f13dd9f64567e5a2adb8958bac4a20494598f7420` |
+
+Les empreintes de chaque version sont aussi dans ses notes de version et dans le fichier
+`SHA256SUMS.txt` joint à la release. La mise à jour intégrée fait cette vérification
+toute seule : elle refuse un fichier dont l'empreinte ne correspond pas à celle annoncée
+par GitHub.
 
 ## Modules inclus
 
 | Outils | Exercices | Jeux |
 |---|---|---|
 | 📟 Aide-mémoire de commandes (Linux, CMD, PowerShell, Cisco, Git, Docker) | 📐 Calcul de sous-réseaux | 💣 Démineur |
-| 🧠 Calculateur de masque avancé (calculs détaillés, VLSM, agrégation) | 🕸️ Les 7 couches OSI | 🐍 Snake |
-| 🧮 Calculateur de sous-réseaux IPv4 | ⌨️ Trouver la bonne commande | 🔢 Sudoku |
-| 🔣 Convertisseur binaire · hexa · octal · ASCII | 🎯 Mots de passe | 🧱 Tetris |
-| 🔢 Convertisseur de valeurs & générateur de codes | 🎚️ Résistances | |
+| 🧠 Calculateur de masque avancé (calculs détaillés, VLSM, agrégation) | 🕸️ Les 7 couches OSI | 🕹️ Mange-pastilles |
+| 🧮 Calculateur de sous-réseaux IPv4 | ⌨️ Trouver la bonne commande | 🐍 Snake |
+| 🔣 Convertisseur binaire · hexa · octal · ASCII | 🎯 Mots de passe | 🔢 Sudoku |
+| 🔢 Convertisseur de valeurs & générateur de codes | 🎚️ Résistances | 🧱 Tetris |
 | 🔌 Éditeur de schéma électrique | | |
 | 🖧 Éditeur de topologie réseau | | |
 | 🔐 Générateur et analyseur de mots de passe | | |

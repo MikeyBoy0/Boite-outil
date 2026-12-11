@@ -1,0 +1,520 @@
+<!--
+title: Mange-pastilles
+category: jeu
+description: Jeu de labyrinthe : mangez toutes les pastilles sans vous faire attraper par les monstres. Les super-pastilles les rendent vulnérables quelques secondes. Flèches, ZQSD ou glisser sur l'écran.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .bar{ display:flex; justify-content:center; align-items:center; gap:8px 22px; flex-wrap:wrap; margin-bottom:12px; font-family:var(--mono); font-size:13.5px; color:var(--text-dim); }
+  .bar b{ color:var(--amber); font-size:15px; }
+  .lives{ display:inline-flex; gap:4px; vertical-align:-1px; }
+  .lives i{ width:11px; height:11px; border-radius:50%; background:var(--amber); display:inline-block; }
+  .stage{ display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .board-box{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:10px; width:min(100%, 402px); }
+  canvas{ display:block; width:100%; height:auto; border-radius:6px; background:var(--bg); touch-action:none; }
+  .btns{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  button.act{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:9px 18px; border-radius:8px; cursor:pointer; font-size:14px; font-family:var(--sans); }
+  button.act.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  .dpad{ display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(3,52px); gap:6px; }
+  .dpad button{ border:1px solid var(--line); background:var(--bg-panel-2); color:var(--text); border-radius:8px; font-size:20px; cursor:pointer; }
+  .dpad button:active{ background:var(--amber); color:#0c1420; }
+  .dpad .up{ grid-area:1/2; } .dpad .left{ grid-area:2/1; } .dpad .right{ grid-area:2/3; } .dpad .down{ grid-area:3/2; }
+  .msg{ text-align:center; font-size:14px; color:var(--text-dim); min-height:20px; }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.65; }
+  .doc-body kbd{ font-family:var(--mono); background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:1px 6px; font-size:11px; }
+  .doc-body .m{ font-weight:700; }
+</style>
+
+<h2>🕹️ Mange-pastilles</h2>
+
+<div class="bar">
+  <span>Score <b id="score">0</b></span>
+  <span>Record <span id="best">0</span></span>
+  <span>Niveau <span id="level">1</span></span>
+  <span>Vies <span class="lives" id="lives"></span></span>
+</div>
+
+<div class="stage">
+  <div class="board-box"><canvas id="cv" aria-label="Plateau de jeu"></canvas></div>
+  <div class="msg" id="msg"></div>
+  <div class="btns">
+    <button type="button" class="act" id="startBtn">Démarrer</button>
+    <button type="button" class="act ghost" id="restartBtn">Recommencer</button>
+  </div>
+  <div class="dpad" aria-label="Pavé directionnel">
+    <button type="button" class="up" data-d="0,-1" aria-label="Haut">▲</button>
+    <button type="button" class="left" data-d="-1,0" aria-label="Gauche">◀</button>
+    <button type="button" class="right" data-d="1,0" aria-label="Droite">▶</button>
+    <button type="button" class="down" data-d="0,1" aria-label="Bas">▼</button>
+  </div>
+</div>
+
+<details class="doc">
+  <summary>📖 Comment jouer</summary>
+  <div class="doc-body">
+    <p>Mangez toutes les <b>pastilles</b> du labyrinthe pour passer au niveau suivant, sans vous faire
+    attraper par les monstres. Vous avez trois vies.</p>
+    <p>Les <b>super-pastilles</b> (aux quatre coins) rendent les monstres vulnérables pendant quelques
+    secondes : ils pâlissent et fuient. Touchez-les pour les renvoyer dans leur repaire, au centre.</p>
+    <p><b>Les monstres</b> : le <span class="m" style="color:var(--red)">rouge</span> vous poursuit directement,
+    le <span class="m" style="color:var(--teal)">turquoise</span> vise l'endroit où vous allez,
+    le <span class="m" style="color:var(--green)">vert</span> est imprévisible. De temps en temps, ils
+    repartent vers leurs coins : profitez-en.</p>
+    <p><b>Points</b> : pastille 10, super-pastille 50, monstre 200 puis 400, 800… avec la même super-pastille.
+    Chaque niveau est un peu plus rapide.</p>
+    <p><b>Commandes</b> : <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> ou <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd>,
+    glisser le doigt sur le plateau, ou le pavé sous le plateau. <kbd>Espace</kbd> ou <kbd>P</kbd> : pause.</p>
+  </div>
+</details>
+
+<script>
+/* ---------------------------------------------------------------- plateau
+ * #  mur   .  pastille   o  super-pastille   -  porte du repaire (monstres seulement)
+ * M  repaire   J  départ du joueur */
+const MAP = [
+  '###################',
+  '#o.......#.......o#',
+  '#.##.###.#.###.##.#',
+  '#.................#',
+  '#.##.#.#####.#.##.#',
+  '#....#...#...#....#',
+  '####.###.#.###.####',
+  '####.#       #.####',
+  '####.# ##-## #.####',
+  '####.  #MMM#  .####',
+  '####.# ##### #.####',
+  '####.#       #.####',
+  '####.#.#####.#.####',
+  '#........#........#',
+  '#.##.###.#.###.##.#',
+  '#o.#.....J.....#.o#',
+  '##.#.#.#####.#.#.##',
+  '#....#...#...#....#',
+  '#.######.#.######.#',
+  '#.................#',
+  '###################',
+];
+const COLS = 19, ROWS = 21, CELL = 20;
+const DOOR = { x: 9, y: 8 }, EXIT = { x: 9, y: 7 }, HOME = { x: 9, y: 9 };
+const DIRS = [{ dx: 0, dy: -1 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 0 }];  // ordre en cas d'égalité
+const MONSTERS = [
+  { color: 'red', corner: { x: 17, y: 1 }, start: { x: 9, y: 7 }, release: 0, aim: 'direct' },
+  { color: 'teal', corner: { x: 1, y: 1 }, start: { x: 8, y: 9 }, release: 2.5, aim: 'ahead' },
+  { color: 'green', corner: { x: 1, y: 19 }, start: { x: 10, y: 9 }, release: 6, aim: 'erratic' },
+];
+// Alternance dispersion / poursuite (en secondes) ; la dernière phase dure jusqu'à la fin de la vie.
+const MODES = [['disperse', 5], ['chasse', 18], ['disperse', 5], ['chasse', 20], ['disperse', 4], ['chasse', Infinity]];
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+cv.width = COLS * CELL * dpr; cv.height = ROWS * CELL * dpr;
+ctx.scale(dpr, dpr);
+
+const css = (n, f) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || f;
+const C = {
+  bg: css('--bg', '#0c1420'), panel: css('--bg-panel', '#121d2e'),
+  text: css('--text', '#dce6f0'), dim: css('--text-dim', '#8fa3b8'), amber: css('--amber', '#ffb900'),
+  teal: css('--teal', '#34d1c0'), green: css('--green', '#34d17a'), red: css('--red', '#e5586b'),
+  sans: css('--sans', 'sans-serif'), mono: css('--mono', 'monospace'),
+};
+const $ = (id) => document.getElementById(id);
+
+let grid, start, dotsLeft, player, want, monsters, popups;
+let score = 0, best = 0, lives = 3, level = 1, readyText = 'Prêt ?';
+let state = 'ready', stateTime = 0, lifeTime = 0, modeIdx = 0, modeTime = 0, fright = 0, chain = 0, clock = 0;
+
+/* ------------------------------------------------------------ mise en place */
+function buildLevel() {
+  grid = MAP.map((r) => r.split(''));
+  dotsLeft = 0;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const c = grid[y][x];
+      if (c === '.' || c === 'o') dotsLeft++;
+      if (c === 'J') { start = { x, y }; grid[y][x] = ' '; }
+    }
+  }
+}
+function resetPositions() {
+  player = { x: start.x, y: start.y, dx: 0, dy: 0, t: 0, fx: -1, fy: 0 };
+  want = null;
+  monsters = MONSTERS.map((d) => ({ ...d, x: d.start.x, y: d.start.y, dx: 0, dy: 0, t: 0,
+    state: d.release === 0 ? 'active' : 'home', releaseAt: d.release, scared: false }));
+  lifeTime = 0; modeIdx = 0; modeTime = 0; fright = 0; chain = 0; popups = [];
+}
+function newGame() {
+  score = 0; lives = 3; level = 1;
+  buildLevel(); resetPositions();
+  setState('ready');
+  hud();
+}
+function setState(s) {
+  state = s; stateTime = 0;
+  $('msg').textContent = {
+    ready: 'Appuyez sur une flèche ou « Démarrer » pour jouer.',
+    paused: 'En pause. Espace ou « Reprendre » pour continuer.',
+    over: 'Partie terminée : ' + score + ' points. Une flèche ou « Rejouer » pour recommencer.',
+  }[s] || '';
+  $('startBtn').textContent = s === 'paused' ? 'Reprendre' : s === 'over' ? 'Rejouer' : s === 'ready' ? 'Démarrer' : 'Pause';
+}
+function hud() {
+  if (score > best) best = score;
+  $('score').textContent = score;
+  $('best').textContent = best;
+  $('level').textContent = level;
+  $('lives').innerHTML = '<i></i>'.repeat(Math.max(0, lives));
+}
+
+/* ------------------------------------------------------------ déplacements */
+function walkable(x, y, inside) {
+  if (y < 0 || y >= ROWS || x < 0 || x >= COLS) return false;
+  const c = grid[y][x];
+  if (c === '#') return false;
+  if (c === '-' || c === 'M') return !!inside;
+  return true;
+}
+const levelFactor = () => Math.min(1.35, 1 + 0.06 * (level - 1));
+
+function updatePlayer(dt) {
+  const p = player;
+  let move = 6.6 * levelFactor() * dt;
+  for (let guard = 0; move > 1e-9 && guard < 8; guard++) {
+    if (p.t === 0) {
+      if (want && walkable(p.x + want.dx, p.y + want.dy)) { p.dx = want.dx; p.dy = want.dy; }
+      if (!(p.dx || p.dy) || !walkable(p.x + p.dx, p.y + p.dy)) { p.dx = 0; p.dy = 0; return; }
+      p.fx = p.dx; p.fy = p.dy;
+    } else if (want && want.dx === -p.dx && want.dy === -p.dy) {
+      // Demi-tour immédiat, même entre deux cases.
+      p.x += p.dx; p.y += p.dy; p.dx = -p.dx; p.dy = -p.dy; p.t = 1 - p.t;
+      p.fx = p.dx; p.fy = p.dy;
+    }
+    const step = Math.min(move, 1 - p.t);
+    p.t += step; move -= step;
+    if (p.t >= 1 - 1e-9) { p.x += p.dx; p.y += p.dy; p.t = 0; eat(p.x, p.y); }
+  }
+}
+
+function eat(x, y) {
+  const c = grid[y][x];
+  if (c === '.') { score += 10; grid[y][x] = ' '; dotsLeft--; hud(); }
+  else if (c === 'o') { score += 50; grid[y][x] = ' '; dotsLeft--; hud(); powerUp(); }
+}
+
+function powerUp() {
+  fright = Math.max(2.5, 7 - (level - 1) * 0.75);
+  chain = 0;
+  for (const m of monsters) {
+    if (m.state !== 'active') continue;
+    m.scared = true;
+    if (m.t > 0) { m.x += m.dx; m.y += m.dy; m.t = 1 - m.t; }
+    m.dx = -m.dx; m.dy = -m.dy;
+  }
+}
+
+function target(m) {
+  if (m.state === 'leaving') return EXIT;
+  if (m.state === 'eaten') return HOME;
+  if (MODES[modeIdx][0] === 'disperse') return m.corner;
+  if (m.aim === 'ahead') return { x: player.x + 3 * player.fx, y: player.y + 3 * player.fy };
+  return { x: player.x, y: player.y };
+}
+
+function chooseDir(m) {
+  const inside = m.state === 'leaving' || m.state === 'eaten';
+  const isBack = (d) => (m.dx || m.dy) && d.dx === -m.dx && d.dy === -m.dy;
+  let opts = DIRS.filter((d) => walkable(m.x + d.dx, m.y + d.dy, inside) && !isBack(d));
+  if (!opts.length) opts = DIRS.filter((d) => walkable(m.x + d.dx, m.y + d.dy, inside));
+  if (!opts.length) return { dx: 0, dy: 0 };
+  if (m.state === 'active' && opts.length > 1 && (m.scared || (m.aim === 'erratic' && Math.random() < 0.5))) {
+    return opts[Math.floor(Math.random() * opts.length)];
+  }
+  const tg = target(m);
+  let bestDir = opts[0], bestDist = Infinity;
+  for (const d of opts) {
+    const dist = (m.x + d.dx - tg.x) ** 2 + (m.y + d.dy - tg.y) ** 2;
+    if (dist < bestDist) { bestDist = dist; bestDir = d; }
+  }
+  return bestDir;
+}
+
+function monsterSpeed(m) {
+  if (m.state === 'eaten') return 12;
+  if (m.state === 'leaving') return 4;
+  if (m.scared) return 3.6 * levelFactor();
+  return 6.1 * levelFactor();
+}
+
+function updateMonster(m, dt) {
+  if (m.state === 'home') {
+    if (lifeTime < m.releaseAt) return;
+    m.state = 'leaving';
+  }
+  let move = monsterSpeed(m) * dt;
+  for (let guard = 0; move > 1e-9 && guard < 8; guard++) {
+    if (m.t === 0) {
+      if (m.state === 'leaving' && m.x === EXIT.x && m.y === EXIT.y) m.state = 'active';
+      if (m.state === 'eaten' && m.x === HOME.x && m.y === HOME.y) {
+        m.state = 'home'; m.releaseAt = lifeTime + 1.2; m.dx = m.dy = 0;
+        return;
+      }
+      const d = chooseDir(m);
+      m.dx = d.dx; m.dy = d.dy;
+      if (!m.dx && !m.dy) return;
+    }
+    const step = Math.min(move, 1 - m.t);
+    m.t += step; move -= step;
+    if (m.t >= 1 - 1e-9) { m.x += m.dx; m.y += m.dy; m.t = 0; }
+  }
+}
+
+const posOf = (e) => ({ x: e.x + e.dx * e.t, y: e.y + e.dy * e.t });
+
+function collisions() {
+  const p = posOf(player);
+  for (const m of monsters) {
+    if (m.state !== 'active') continue;
+    const q = posOf(m);
+    if (Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 0.7) continue;
+    if (m.scared) {
+      m.scared = false; m.state = 'eaten';
+      chain++;
+      const pts = 200 * 2 ** (chain - 1);
+      score += pts; hud();
+      popups.push({ x: q.x, y: q.y, txt: '+' + pts, t: 0 });
+    } else {
+      lives--; hud();
+      setState('dying');
+      return;
+    }
+  }
+}
+
+/* ------------------------------------------------------------ boucle */
+function update(dt) {
+  clock += dt;
+  popups.forEach((p) => { p.t += dt; });
+  popups = popups.filter((p) => p.t < 1);
+  if (state === 'getready') { stateTime += dt; if (stateTime > 1.2) setState('playing'); return; }
+  if (state === 'dying') {
+    stateTime += dt;
+    if (stateTime > 1.4) {
+      if (lives <= 0) setState('over');
+      else { resetPositions(); readyText = 'Prêt ?'; setState('getready'); }
+    }
+    return;
+  }
+  if (state === 'clear') {
+    stateTime += dt;
+    if (stateTime > 1.8) {
+      level++; buildLevel(); resetPositions(); hud();
+      readyText = 'Niveau ' + level; setState('getready');
+    }
+    return;
+  }
+  if (state !== 'playing') return;
+
+  lifeTime += dt;
+  if (fright > 0) {
+    fright -= dt;
+    if (fright <= 0) { fright = 0; monsters.forEach((m) => { m.scared = false; }); }
+  } else {
+    modeTime += dt;
+    if (modeTime >= MODES[modeIdx][1]) { modeTime = 0; modeIdx = Math.min(modeIdx + 1, MODES.length - 1); }
+  }
+  updatePlayer(dt);
+  if (dotsLeft === 0) { setState('clear'); return; }
+  collisions();
+  if (state !== 'playing') return;
+  monsters.forEach((m) => updateMonster(m, dt));
+  collisions();
+}
+
+/* ------------------------------------------------------------ dessin */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+const isWall = (x, y) => y >= 0 && y < ROWS && x >= 0 && x < COLS && MAP[y][x] === '#';
+
+function drawMaze() {
+  const flash = state === 'clear' && Math.floor(stateTime * 6) % 2 === 0;
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = flash ? C.text : C.teal;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (!isWall(x, y)) continue;
+      const X = x * CELL, Y = y * CELL;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = C.panel; ctx.fillRect(X, Y, CELL, CELL);
+      // Contour seulement du côté des couloirs.
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      if (y > 0 && !isWall(x, y - 1)) { ctx.moveTo(X, Y + 1); ctx.lineTo(X + CELL, Y + 1); }
+      if (y < ROWS - 1 && !isWall(x, y + 1)) { ctx.moveTo(X, Y + CELL - 1); ctx.lineTo(X + CELL, Y + CELL - 1); }
+      if (x > 0 && !isWall(x - 1, y)) { ctx.moveTo(X + 1, Y); ctx.lineTo(X + 1, Y + CELL); }
+      if (x < COLS - 1 && !isWall(x + 1, y)) { ctx.moveTo(X + CELL - 1, Y); ctx.lineTo(X + CELL - 1, Y + CELL); }
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Porte du repaire.
+  ctx.strokeStyle = C.dim; ctx.globalAlpha = 0.8; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(DOOR.x * CELL, DOOR.y * CELL + CELL / 2); ctx.lineTo(DOOR.x * CELL + CELL, DOOR.y * CELL + CELL / 2); ctx.stroke();
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+}
+
+function drawDots() {
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const c = grid[y][x], cx = x * CELL + CELL / 2, cy = y * CELL + CELL / 2;
+      if (c === '.') {
+        ctx.fillStyle = C.text; ctx.globalAlpha = 0.75;
+        ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      } else if (c === 'o') {
+        ctx.fillStyle = C.amber;
+        ctx.beginPath(); ctx.arc(cx, cy, 5.5 + Math.sin(clock * 6) * 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+}
+
+function eyes(cx, cy, dx, dy, r) {
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(cx - r, cy - 1, r * 0.9, 0, Math.PI * 2); ctx.arc(cx + r, cy - 1, r * 0.9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#10161f';
+  ctx.beginPath();
+  ctx.arc(cx - r + dx * r * 0.45, cy - 1 + dy * r * 0.45, r * 0.45, 0, Math.PI * 2);
+  ctx.arc(cx + r + dx * r * 0.45, cy - 1 + dy * r * 0.45, r * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPlayer() {
+  const p = posOf(player);
+  let r = 7.8;
+  if (state === 'dying') r *= Math.max(0, 1 - stateTime / 1.2);
+  if (r <= 0.4) return;
+  const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
+  ctx.fillStyle = C.amber;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  if (r > 4) eyes(cx, cy - 0.5, player.fx, player.fy, r * 0.34);
+}
+
+function drawMonster(m) {
+  const p = posOf(m);
+  const cx = p.x * CELL + CELL / 2;
+  const cy = p.y * CELL + CELL / 2 + (m.state === 'home' ? Math.sin(clock * 4 + m.start.x) * 2 : 0);
+  if (m.state === 'eaten') { eyes(cx, cy, m.dx, m.dy, 2.6); return; }   // les yeux rentrent seuls au repaire
+  const blink = m.scared && fright < 2 && Math.floor(fright * 6) % 2 === 0;
+  const col = m.scared ? (blink ? C.text : C.dim) : C[m.color];
+  const r = 6.6, rot = clock * (m.scared ? 0.6 : 1.8);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 8; i++) {
+    const a = rot + i * Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    ctx.lineTo(cx + Math.cos(a) * (r + 3), cy + Math.sin(a) * (r + 3));
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  if (m.scared) {
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(cx - 3.5, cy - 2.5, 2, 2); ctx.fillRect(cx + 1.5, cy - 2.5, 2, 2);
+    ctx.strokeStyle = C.bg; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx - 3.5, cy + 2.5); ctx.lineTo(cx - 1.5, cy + 1.3); ctx.lineTo(cx + 0.5, cy + 2.5); ctx.lineTo(cx + 2.5, cy + 1.3); ctx.stroke();
+  } else {
+    eyes(cx, cy, m.dx, m.dy, 2.4);
+  }
+}
+
+function banner(text, color) {
+  ctx.font = 'bold 15px ' + C.sans;
+  const w = ctx.measureText(text).width + 28, X = (COLS * CELL - w) / 2, Y = 13 * CELL + CELL / 2;
+  ctx.globalAlpha = 0.92; ctx.fillStyle = C.bg; roundRect(X, Y - 13, w, 26, 6); ctx.fill();
+  ctx.globalAlpha = 1; ctx.strokeStyle = color; ctx.lineWidth = 1.5; roundRect(X, Y - 13, w, 26, 6); ctx.stroke();
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, COLS * CELL / 2, Y + 1);
+}
+
+function draw() {
+  drawMaze();
+  drawDots();
+  if (state !== 'over') monsters.forEach(drawMonster);
+  drawPlayer();
+  ctx.font = 'bold 11px ' + C.mono; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const p of popups) {
+    ctx.globalAlpha = 1 - p.t; ctx.fillStyle = C.amber;
+    ctx.fillText(p.txt, p.x * CELL + CELL / 2, p.y * CELL + CELL / 2 - p.t * 14);
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'ready') banner('Prêt ?', C.amber);
+  else if (state === 'getready') banner(readyText, C.amber);
+  else if (state === 'paused') banner('Pause', C.text);
+  else if (state === 'clear') banner('Niveau terminé !', C.green);
+  else if (state === 'over') banner('Partie terminée', C.red);
+}
+
+let last = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || 0);
+  last = t;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------ commandes */
+function startOrPause() {
+  if (state === 'ready') { readyText = 'Prêt ?'; setState('getready'); }
+  else if (state === 'over') { newGame(); readyText = 'Prêt ?'; setState('getready'); }
+  else if (state === 'paused') setState('playing');
+  else if (state === 'playing') setState('paused');
+}
+function steer(dx, dy) {
+  if (state === 'over') startOrPause();
+  else if (state === 'ready' || state === 'paused') startOrPause();
+  want = { dx, dy };
+}
+const KEYS = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  z: [0, -1], s: [0, 1], q: [-1, 0], d: [1, 0], w: [0, -1], a: [-1, 0],
+};
+window.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'p' || e.key === 'P') { e.preventDefault(); startOrPause(); return; }
+  if (e.key === 'Enter' && (state === 'ready' || state === 'over')) { e.preventDefault(); startOrPause(); return; }
+  const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (k) { e.preventDefault(); steer(k[0], k[1]); }
+});
+window.addEventListener('blur', () => { if (state === 'playing') setState('paused'); });
+$('startBtn').addEventListener('click', startOrPause);
+$('restartBtn').addEventListener('click', newGame);
+document.querySelector('.dpad').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-d]');
+  if (!b) return;
+  const [dx, dy] = b.dataset.d.split(',').map(Number);
+  steer(dx, dy);
+});
+// Glisser sur le plateau (écrans tactiles) ; un simple appui démarre ou reprend.
+let touchStart = null;
+cv.addEventListener('pointerdown', (e) => { touchStart = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointerup', (e) => {
+  if (!touchStart) return;
+  const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) { if (state !== 'playing') startOrPause(); return; }
+  if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0); else steer(0, Math.sign(dy));
+});
+
+newGame();
+requestAnimationFrame(frame);
+</script>

@@ -325,8 +325,12 @@ function launchReplacement(srcDir, exeName) {
   ].join('\r\n');
   const file = path.join(UPDATE_TMP, 'installer.ps1');
   fs.writeFileSync(file, '\uFEFF' + script, 'utf8');
-  spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', file],
-    { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  // Lanc\u00E9 directement depuis Electron, m\u00EAme \u00AB d\u00E9tach\u00E9 \u00BB, PowerShell est tu\u00E9 \u00E0 la
+  // fermeture de l'appli. Passer par \u00AB cmd start \u00BB le rend vraiment ind\u00E9pendant.
+  // Les chemins Windows ne peuvent pas contenir de guillemet : on peut les entourer.
+  const line = `start "" /b "${POWERSHELL}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${file}"`;
+  spawn(path.join(SYSTEM32, 'cmd.exe'), ['/d', '/s', '/c', `"${line}"`],
+    { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
 }
 
 /* expected : la version que l'utilisateur a vue et acceptée. On n'installe

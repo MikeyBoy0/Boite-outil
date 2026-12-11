@@ -40,7 +40,7 @@
   var els = {
     nav: $('nav'), content: $('content'), crumbs: $('crumbs'), q: $('q'),
     actions: $('tb-actions'), count: $('brand-count'), pop: $('theme-pop'), updPop: $('upd-pop'),
-    btnTheme: $('btn-theme'), btnAdd: $('btn-add'), btnFolder: $('btn-folder'), btnUpdate: $('btn-update'),
+    btnTheme: $('btn-theme'), btnAdd: $('btn-add'), btnFolder: $('btn-folder'), btnUpdate: $('btn-update'), updPip: $('upd-pip'),
     drop: $('drop'), toast: $('toast'), file: $('file-input'),
   };
   var state = { modules: [], bySlug: new Map(), query: '', current: null, frame: null, folder: '' };
@@ -385,6 +385,7 @@
     var link = '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">voir la version</a>';
     if (!r.canInstall) {
       return '<div class="upd-res">' + (r.newer ? 'Version <b>' + esc(r.latest) + '</b> disponible (' + link + '). '
+        : r.older ? 'Votre version (' + esc(r.current) + ') est plus récente que la dernière publiée (' + esc(r.latest) + '). '
         : '✓ Vous avez la dernière version (' + esc(r.current) + '). ') + '<span class="dim">' + esc(r.reason) + '</span></div>';
     }
     if (r.newer) {
@@ -401,16 +402,51 @@
       '<button type="button" class="link" data-act="app-install" title="Retélécharger et réinstaller cette version">Réinstaller</button></div>';
   }
 
+  /* Ce qui attend d'être installé, d'après la dernière recherche. */
+  function pending() {
+    var a = upd.app && upd.app.result, m = upd.mods && upd.mods.result;
+    return { app: a && a.newer ? a.latest : null, mods: m ? m.items.length : 0 };
+  }
+  function updatePip() {
+    var p = pending(), parts = [];
+    if (p.app) parts.push('version ' + p.app + ' disponible');
+    if (p.mods) parts.push(plural(p.mods, 'module') + ' à installer');
+    els.updPip.hidden = !parts.length;
+    var label = parts.length ? 'Mises à jour : ' + parts.join(', ') : 'Mises à jour (modules et application)';
+    els.btnUpdate.title = label;
+    els.btnUpdate.setAttribute('aria-label', label);
+  }
+
+  var AUTO_KEY = 'bao.autoUpdate';
+  function autoOn() { return store.get(AUTO_KEY, 'on') !== 'off'; }
+
   function renderUpd() {
-    var dis = busyUpd() ? ' disabled' : '';
+    var dis = busyUpd() ? ' disabled' : '', p = pending(), pip = '<span class="pip" aria-hidden="true"></span>';
     els.updPop.innerHTML = '<div class="pop-head"><span class="pop-title">Mises à jour</span><span class="pop-ver">' +
       (upd.info ? 'version ' + esc(upd.info.version) : '') + '</span></div>' +
       '<button type="button" class="upd-act" data-act="mods"' + dis + '>' + ICON_MODS +
-      '<span><strong>Mettre à jour les modules</strong><small>Nouveaux modules et corrections depuis GitHub, sans redémarrer</small></span></button>' +
+      '<span><strong>Mettre à jour les modules</strong><small>Nouveaux modules et corrections depuis GitHub, sans redémarrer</small></span>' +
+      (p.mods ? pip : '') + '</button>' +
       modsHtml() +
       '<button type="button" class="upd-act" data-act="app"' + dis + '>' + ICON_APP +
-      '<span><strong>Mettre à jour l’application</strong><small>Télécharge la dernière version publiée sur GitHub</small></span></button>' +
-      appHtml();
+      '<span><strong>Mettre à jour l’application</strong><small>Télécharge la dernière version publiée sur GitHub</small></span>' +
+      (p.app ? pip : '') + '</button>' +
+      appHtml() +
+      '<label class="upd-auto"><input type="checkbox" data-act="auto"' + (autoOn() ? ' checked' : '') + '>' +
+      'Rechercher les mises à jour au démarrage</label>';
+    updatePip();
+  }
+
+  /* Recherche discrète au démarrage : pas de message si GitHub est injoignable,
+   * et une recherche lancée entre-temps par l'utilisateur garde la priorité. */
+  function autoCheck() {
+    if (!autoOn() || navigator.onLine === false) return;
+    bao.checkModuleUpdates().then(function (r) {
+      if (!upd.mods) { upd.mods = { result: r }; renderUpd(); }
+    }, function () {});
+    bao.checkAppUpdate().then(function (r) {
+      if (!upd.app) { upd.app = { result: r }; renderUpd(); }
+    }, function () {});
   }
 
   function checkModuleUpdates() {
@@ -456,7 +492,8 @@
     var b = e.target.closest('[data-act]');
     if (!b || b.disabled || !bao) return;
     var act = b.getAttribute('data-act');
-    if (act === 'mods') checkModuleUpdates();
+    if (act === 'auto') store.set(AUTO_KEY, b.checked ? 'on' : 'off');
+    else if (act === 'mods') checkModuleUpdates();
     else if (act === 'mods-install') installModuleUpdates();
     else if (act === 'app') checkAppUpdate();
     else if (act === 'app-install') installAppUpdate();
@@ -619,6 +656,7 @@
           toast('La mise à jour n’a pas pu remplacer tous les fichiers : fermez l’application et réessayez.', true);
         }
       });
+      setTimeout(autoCheck, 3000);  // après le chargement des modules, pour ne pas ralentir l'ouverture
     }
     bao.onModulesChanged(function () { loadFolder(); });
     bao.onOpenModule(function (slug) { loadFolder().then(function () { go(slug, true); }); });

@@ -100,7 +100,16 @@ if (r.status !== 0) {
 }
 if (r.status !== 0) { console.error('Création du zip impossible.'); process.exit(1); }
 
+// Empreintes SHA-256 (format de sha256sum) : l'application n'est pas signée,
+// elles permettent de vérifier qu'un téléchargement n'a pas été modifié.
+const WEB = path.join(DIST, NAME + '-navigateur.html');
+const sha256 = (p) => require('node:crypto').createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const sums = [ZIP, WEB].filter((p) => fs.existsSync(p)).map((p) => `${sha256(p)} *${path.basename(p)}`);
+const SUMS = path.join(DIST, 'SHA256SUMS.txt');
+fs.writeFileSync(SUMS, sums.join('\n') + '\n');
+
 const mb = (p) => (fs.statSync(p).size / 1048576).toFixed(0) + ' Mo';
 console.log(`\nDossier portable : ${path.relative(APP, FOLDER)} (${files.length} modules)`);
 console.log(`Archive          : ${path.relative(APP, ZIP)} (${mb(ZIP)})`);
-console.log(`Version web      : ${path.relative(APP, path.join(DIST, NAME + '-navigateur.html'))}`);
+console.log(`Version web      : ${path.relative(APP, WEB)}`);
+console.log(`Empreintes       : ${path.relative(APP, SUMS)}\n  ${sums.join('\n  ')}`);
