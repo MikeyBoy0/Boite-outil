@@ -39,8 +39,8 @@
 
   var els = {
     nav: $('nav'), content: $('content'), crumbs: $('crumbs'), q: $('q'),
-    actions: $('tb-actions'), count: $('brand-count'), pop: $('theme-pop'),
-    btnTheme: $('btn-theme'), btnAdd: $('btn-add'), btnFolder: $('btn-folder'),
+    actions: $('tb-actions'), count: $('brand-count'), pop: $('theme-pop'), updPop: $('upd-pop'),
+    btnTheme: $('btn-theme'), btnAdd: $('btn-add'), btnFolder: $('btn-folder'), btnUpdate: $('btn-update'),
     drop: $('drop'), toast: $('toast'), file: $('file-input'),
   };
   var state = { modules: [], bySlug: new Map(), query: '', current: null, frame: null, folder: '' };
@@ -321,11 +321,141 @@
       state.frame.srcdoc = themedHtml(state.current);
     }
   }
-  function togglePop(open) {
-    var show = open === undefined ? els.pop.hidden : open;
-    els.pop.hidden = !show;
-    els.btnTheme.setAttribute('aria-expanded', String(show));
+  /* Panneaux flottants (Apparence, Mises à jour) : un seul ouvert à la fois. */
+  var POPS = [];
+  function showPop(p, show) {
+    if (show) POPS.forEach(function (o) { if (o !== p) showPop(o, false); });
+    p.pop.hidden = !show;
+    p.btn.setAttribute('aria-expanded', String(show));
+    if (show && p.onOpen) p.onOpen();
   }
+  function closePops() { POPS.forEach(function (p) { if (!p.pop.hidden) showPop(p, false); }); }
+  var themePop = { pop: els.pop, btn: els.btnTheme };
+  var updatePop = { pop: els.updPop, btn: els.btnUpdate, onOpen: function () { renderUpd(); } };
+  POPS.push(themePop, updatePop);
+
+  /* ---------------------------------------------------------- mises à jour */
+  // upd.mods / upd.app : null, {busy}, {error}, {result}, {installing}, {done}
+  var upd = { info: null, mods: null, app: null, progress: null };
+  var ICON_MODS = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.3"/><rect x="11" y="3" width="6" height="6" rx="1.3"/><rect x="3" y="11" width="6" height="6" rx="1.3"/><path d="M14 11v6M11 14h6"/></svg>';
+  var ICON_APP = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.5 3.5v3.6h-3.6"/></svg>';
+
+  function errText(err) {
+    return String(err && err.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  }
+  function mo(bytes) { return (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', ',') + ' Mo'; }
+  function frDate(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function busyUpd() {
+    return !!((upd.mods && (upd.mods.busy || upd.mods.installing)) || (upd.app && (upd.app.busy || upd.app.installing)));
+  }
+
+  function modsHtml() {
+    var s = upd.mods;
+    if (!s) return '';
+    if (s.busy) return '<div class="upd-res wait">Recherche sur GitHub…</div>';
+    if (s.installing) return '<div class="upd-res wait">Installation…</div>';
+    if (s.error) return '<div class="upd-res err">' + esc(s.error) + '</div>';
+    if (s.done) return '<div class="upd-res ok">✓ ' + (s.done > 1 ? s.done + ' modules installés.' : '1 module installé.') + '</div>';
+    var r = s.result;
+    if (!r.items.length) return '<div class="upd-res ok">✓ Vos modules sont à jour (' + plural(r.total, 'module') + ' sur GitHub).</div>';
+    return '<div class="upd-res"><div class="upd-sub">' + plural(r.items.length, 'module') + ' à installer :</div><ul class="upd-list">' +
+      r.items.map(function (it) {
+        return '<li><span class="tag' + (it.isNew ? ' new' : '') + '">' + (it.isNew ? 'Nouveau' : 'Mis à jour') + '</span>' +
+          '<span aria-hidden="true">' + esc(it.icon || '📄') + '</span><span class="t" title="' + esc(it.file) + '">' + esc(it.title) + '</span></li>';
+      }).join('') + '</ul><button type="button" class="upd-go" data-act="mods-install">Installer</button></div>';
+  }
+
+  function appHtml() {
+    var s = upd.app;
+    if (!s) return '';
+    if (s.busy) return '<div class="upd-res wait">Recherche sur GitHub…</div>';
+    if (s.error) return '<div class="upd-res err">' + esc(s.error) + '</div>';
+    if (s.installing) {
+      var p = upd.progress || { phase: 'download', received: 0, total: 0 };
+      var pct = p.total ? Math.min(100, Math.round(p.received / p.total * 100)) : 0;
+      var label = p.phase === 'extract' ? 'Décompression…' : p.phase === 'restart' ? 'Redémarrage…'
+        : 'Téléchargement… ' + pct + ' %' + (p.total ? ' (' + mo(p.received) + ' sur ' + mo(p.total) + ')' : '');
+      return '<div class="upd-res"><div class="bar"><span style="width:' + (p.phase === 'download' ? pct : 100) + '%"></span></div>' +
+        '<div class="dim">' + esc(label) + '</div></div>';
+    }
+    var r = s.result;
+    var link = '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">voir la version</a>';
+    if (!r.canInstall) {
+      return '<div class="upd-res">' + (r.newer ? 'Version <b>' + esc(r.latest) + '</b> disponible (' + link + '). '
+        : '✓ Vous avez la dernière version (' + esc(r.current) + '). ') + '<span class="dim">' + esc(r.reason) + '</span></div>';
+    }
+    if (r.newer) {
+      return '<div class="upd-res"><div class="upd-sub">Version <b>' + esc(r.latest) + '</b> disponible' +
+        (r.date ? ', publiée le ' + esc(frDate(r.date)) : '') + ' (vous avez la ' + esc(r.current) + ') · ' + link + '</div>' +
+        '<button type="button" class="upd-go" data-act="app-install">Télécharger et redémarrer · ' + esc(mo(r.size)) + '</button>' +
+        '<div class="dim small">L’application se ferme puis se rouvre seule. Vos modules et vos réglages sont conservés.</div></div>';
+    }
+    return '<div class="upd-res ok">✓ Vous avez la dernière version (' + esc(r.current) + '). ' +
+      '<button type="button" class="link" data-act="app-install" title="Retélécharger et réinstaller cette version">Réinstaller</button></div>';
+  }
+
+  function renderUpd() {
+    var dis = busyUpd() ? ' disabled' : '';
+    els.updPop.innerHTML = '<div class="pop-head"><span class="pop-title">Mises à jour</span><span class="pop-ver">' +
+      (upd.info ? 'version ' + esc(upd.info.version) : '') + '</span></div>' +
+      '<button type="button" class="upd-act" data-act="mods"' + dis + '>' + ICON_MODS +
+      '<span><strong>Mettre à jour les modules</strong><small>Nouveaux modules et corrections depuis GitHub, sans redémarrer</small></span></button>' +
+      modsHtml() +
+      '<button type="button" class="upd-act" data-act="app"' + dis + '>' + ICON_APP +
+      '<span><strong>Mettre à jour l’application</strong><small>Télécharge la dernière version publiée sur GitHub</small></span></button>' +
+      appHtml();
+  }
+
+  function checkModuleUpdates() {
+    upd.mods = { busy: true };
+    renderUpd();
+    bao.checkModuleUpdates()
+      .then(function (r) { upd.mods = { result: r }; }, function (e) { upd.mods = { error: errText(e) }; })
+      .then(renderUpd);
+  }
+  function installModuleUpdates() {
+    upd.mods = { installing: true };
+    renderUpd();
+    bao.installModuleUpdates().then(function (slugs) {
+      upd.mods = { done: slugs.length };
+      toast(slugs.length > 1 ? slugs.length + ' modules installés.' : '1 module installé.');
+      return loadFolder().then(function () {
+        // Le module ouvert a changé : on le recharge (sans lui donner le focus, le panneau reste ouvert).
+        var cur = state.current && state.bySlug.get(state.current.slug);
+        if (cur && slugs.indexOf(cur.slug) !== -1) { openModule(cur); state.frame.dataset.autofocus = ''; }
+      });
+    }, function (e) { upd.mods = { error: errText(e) }; }).then(renderUpd);
+  }
+  function checkAppUpdate() {
+    upd.app = { busy: true };
+    renderUpd();
+    bao.checkAppUpdate()
+      .then(function (r) { upd.app = { result: r }; }, function (e) { upd.app = { error: errText(e) }; })
+      .then(renderUpd);
+  }
+  function installAppUpdate() {
+    upd.app = { installing: true };
+    upd.progress = null;
+    renderUpd();
+    bao.installAppUpdate().catch(function (e) {
+      upd.app = { error: errText(e) };
+      renderUpd();
+      toast('Mise à jour impossible : ' + errText(e), true);
+    });
+  }
+
+  els.updPop.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b || b.disabled || !bao) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'mods') checkModuleUpdates();
+    else if (act === 'mods-install') installModuleUpdates();
+    else if (act === 'app') checkAppUpdate();
+    else if (act === 'app-install') installAppUpdate();
+  });
 
   /* ------------------------------------------------------- menu & clavier */
   function toggleSidebar(force) {
@@ -369,12 +499,13 @@
     if (mod && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); focusSearch(); }
     else if (mod && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); toggleSidebar(); }
     else if (e.key === '/' && !typing && !mod) { e.preventDefault(); focusSearch(); }
-    else if (e.key === 'Escape' && !els.pop.hidden) togglePop(false);
+    else if (e.key === 'Escape') closePops();
   });
 
   $('btn-side').addEventListener('click', function () { toggleSidebar(); });
   $('btn-reload').addEventListener('click', function () { if (state.current) openModule(state.current); });
-  els.btnTheme.addEventListener('click', function (e) { e.stopPropagation(); togglePop(); });
+  els.btnTheme.addEventListener('click', function (e) { e.stopPropagation(); showPop(themePop, els.pop.hidden); });
+  els.btnUpdate.addEventListener('click', function (e) { e.stopPropagation(); showPop(updatePop, els.updPop.hidden); });
   els.pop.addEventListener('click', function (e) {
     var t = e.target.closest('button');
     if (!t) return;
@@ -382,9 +513,11 @@
     else if (t.classList.contains('swatch')) applyLook(undefined, t.dataset.accent);
   });
   document.addEventListener('click', function (e) {
-    if (!els.pop.hidden && !els.pop.contains(e.target)) togglePop(false);
+    // composedPath : le chemin du clic tel qu'il était, même si le panneau a été redessiné entre-temps.
+    var where = e.composedPath ? e.composedPath() : [e.target];
+    POPS.forEach(function (p) { if (!p.pop.hidden && where.indexOf(p.pop) === -1) showPop(p, false); });
   });
-  window.addEventListener('blur', function () { togglePop(false); });
+  window.addEventListener('blur', closePops);
 
   /* ------------------------------------------------------ ajout de modules */
   function afterImport(saved) {
@@ -470,6 +603,18 @@
   if (bao) {
     els.btnFolder.hidden = false;
     els.btnAdd.title = 'Copier des modules (.html au format de la plateforme) dans le dossier des modules';
+    if (bao.appInfo) {
+      els.btnUpdate.hidden = false;
+      els.btnAdd.querySelector('.add-lbl').textContent = 'Ajouter';  // quatre boutons : place comptée
+      bao.onUpdateProgress(function (p) { upd.progress = p; if (!els.updPop.hidden) renderUpd(); });
+      bao.appInfo().then(function (info) {
+        upd.info = info;
+        if (info.justUpdated === 'ok') toast('Application mise à jour : version ' + info.version + '.');
+        else if (info.justUpdated === 'echec') {
+          toast('La mise à jour n’a pas pu remplacer tous les fichiers : fermez l’application et réessayez.', true);
+        }
+      });
+    }
     bao.onModulesChanged(function () { loadFolder(); });
     bao.onOpenModule(function (slug) { loadFolder().then(function () { go(slug, true); }); });
     loadFolder().then(route, function (err) { toast('Lecture des modules impossible : ' + err, true); route(); });

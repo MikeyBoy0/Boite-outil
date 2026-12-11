@@ -1,7 +1,7 @@
 {
   "name": "boite-a-outils",
   "productName": "Boite a outils",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lanceur portable pour les modules HTML (outils, exercices, jeux)",
   "author": "MikeyBoy0",
   "repository": {

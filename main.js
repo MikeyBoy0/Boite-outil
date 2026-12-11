@@ -6,12 +6,24 @@
  *   Boite a outils.exe
  *   modules/   ← les fichiers .html (même format que sur la plateforme)
  *   donnees/   ← réglages (thème, taille de fenêtre) et cache, créé au besoin
+ *
+ * Mises à jour (bouton « Mises à jour ») : les modules viennent de la branche
+ * principale du dépôt GitHub, l'application de la dernière release publiée.
  */
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, shell, session } = require('electron');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { once } = require('node:events');
+const { execFile, spawn } = require('node:child_process');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { parseModule } = require('./lib/parse-module.js');
+
+/* Dépôt public d'où viennent les mises à jour. */
+const REPO = 'MikeyBoy0/Boite-outil';
+const BRANCH = 'main';
+const RELEASES_URL = `https://github.com/${REPO}/releases`;
 
 const APP_DIR = app.isPackaged ? path.dirname(process.execPath) : __dirname;
 // En développement (`npm start`), on lit directement le dossier source des modules.
@@ -113,8 +125,243 @@ function watchModules(win) {
   } catch { /* pas de surveillance possible : les ajouts via l'appli restent pris en compte */ }
 }
 
+/* -------------------------------------------------------- mises à jour */
+const UPDATE_TMP = path.join(os.tmpdir(), 'boite-a-outils-maj');
+const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+/* Après une mise à jour, le script relance l'appli avec --maj=ok ou --maj=echec. */
+const JUST_UPDATED = (process.argv.find((a) => a.startsWith('--maj=')) || '').slice(6) || null;
+
+function friendlyNetError(err) {
+  const m = String(err && err.message || err);
+  return /ERR_(INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK|CONNECTION|ADDRESS_UNREACHABLE|TIMED_OUT|PROXY)/i.test(m) || /fetch/i.test(m)
+    ? 'Impossible de joindre GitHub : vérifiez la connexion Internet.'
+    : m;
+}
+
+async function fetchOk(url, accept) {
+  let res;
+  try {
+    res = await net.fetch(url, { headers: { Accept: accept || '*/*', 'X-GitHub-Api-Version': '2022-11-28' } });
+  } catch (err) {
+    throw new Error(friendlyNetError(err));
+  }
+  if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
+    throw new Error('GitHub limite le nombre de vérifications par heure : réessayez un peu plus tard.');
+  }
+  if (res.status === 404) throw new Error('Introuvable sur GitHub (dépôt privé, ou aucune version publiée).');
+  if (!res.ok) throw new Error(`GitHub a répondu « ${res.status} ».`);
+  return res;
+}
+const githubApi = async (route) => (await fetchOk(`https://api.github.com/repos/${REPO}/${route}`, 'application/vnd.github+json')).json();
+
+/* Empreinte d'un fichier telle que git la calcule : permet de savoir, sans rien
+ * télécharger, si le module local est identique à celui du dépôt. */
+const blobSha = (buf) => crypto.createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+
+/* ---- modules : comparaison avec la branche principale du dépôt */
+let pendingModules = null;
+
+async function checkModules() {
+  const commit = await githubApi(`commits/${BRANCH}`);
+  const list = await githubApi(`contents/modules?ref=${commit.sha}`);
+  const remote = (Array.isArray(list) ? list : []).filter((f) => f.type === 'file' && /\.html?$/i.test(f.name) &&
+    f.name === path.basename(f.name) && !/[<>:"|?*\x00-\x1f]/.test(f.name) && f.size <= MAX_MODULE_BYTES);
+  fs.mkdirSync(MODULES_DIR, { recursive: true });
+  const todo = remote.filter((f) => {
+    try { return blobSha(fs.readFileSync(path.join(MODULES_DIR, f.name))) !== f.sha; } catch { return true; }
+  });
+  // Téléchargés tout de suite (quelques dizaines de Ko chacun) pour afficher leurs titres.
+  // L'adresse inclut le commit : pas de risque de recevoir une copie en cache plus ancienne.
+  const files = new Map();
+  await Promise.all(todo.map(async (f) => {
+    const res = await fetchOk(`https://raw.githubusercontent.com/${REPO}/${commit.sha}/modules/${encodeURIComponent(f.name)}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (blobSha(buf) !== f.sha) throw new Error(`${f.name} : contenu reçu incomplet, réessayez.`);
+    files.set(f.name, buf);
+  }));
+  pendingModules = files;
+  return {
+    total: remote.length,
+    date: commit.commit && commit.commit.committer && commit.commit.committer.date,
+    items: todo.map((f) => {
+      const m = parseModule(f.name, files.get(f.name).toString('utf8'));
+      return { file: f.name, slug: m.slug, title: m.title, icon: m.icon, isNew: !fs.existsSync(path.join(MODULES_DIR, f.name)) };
+    }),
+  };
+}
+
+function installModules() {
+  if (!pendingModules || !pendingModules.size) throw new Error('Relancez la recherche de mises à jour.');
+  const done = [];
+  for (const [name, buf] of pendingModules) {
+    fs.writeFileSync(path.join(MODULES_DIR, name), buf);
+    done.push(parseModule(name, buf.toString('utf8')).slug);
+  }
+  pendingModules = null;
+  return done;
+}
+
+/* ---- application : dernière release GitHub */
+let lastRelease = null;
+let installing = false;
+
+const versionParts = (v) => (String(v).match(/\d+/g) || []).slice(0, 3).map(Number).concat([0, 0, 0]).slice(0, 3);
+function compareVersions(a, b) {
+  const x = versionParts(a), y = versionParts(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+
+function isWritable(dir) {
+  const probe = path.join(dir, `.ecriture-${process.pid}`);
+  try { fs.writeFileSync(probe, ''); fs.rmSync(probe, { force: true }); return true; } catch { return false; }
+}
+
+async function checkApp() {
+  const rel = await githubApi('releases/latest');
+  const asset = (rel.assets || []).find((a) => /win-x64\.zip$/i.test(a.name));
+  const latest = String(rel.tag_name || '').replace(/^v/i, '');
+  let reason = '';
+  if (!app.isPackaged) reason = 'Pas de mise à jour automatique en mode développement (npm start).';
+  else if (process.platform !== 'win32') reason = 'La mise à jour automatique ne fonctionne que sous Windows.';
+  else if (!asset) reason = 'Cette version ne contient pas d’archive Windows.';
+  else if (!isWritable(APP_DIR)) reason = 'Le dossier de l’application est en lecture seule : téléchargez la nouvelle version à la main.';
+  lastRelease = { rel, asset };
+  return {
+    current: app.getVersion(),
+    latest,
+    newer: compareVersions(latest, app.getVersion()) > 0,
+    date: rel.published_at,
+    url: rel.html_url || RELEASES_URL,
+    size: asset ? asset.size : 0,
+    canInstall: !reason,
+    reason,
+  };
+}
+
+/* Téléchargement en flux, avec progression et vérification de l'empreinte. */
+async function download(asset, dest, onProgress) {
+  const res = await fetchOk(asset.browser_download_url);
+  const total = Number(res.headers.get('content-length')) || asset.size || 0;
+  const hash = crypto.createHash('sha256');
+  const out = fs.createWriteStream(dest);
+  const reader = res.body.getReader();
+  let received = 0, last = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      hash.update(value);
+      received += value.length;
+      if (!out.write(value)) await once(out, 'drain');
+      if (Date.now() - last > 150) { last = Date.now(); onProgress(received, total); }
+    }
+  } catch (err) {
+    out.destroy();
+    throw new Error(friendlyNetError(err));
+  }
+  await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
+  onProgress(received, total);
+  if (asset.size && received !== asset.size) throw new Error('Téléchargement incomplet : réessayez.');
+  if (/^sha256:/i.test(asset.digest || '') && asset.digest.slice(7).toLowerCase() !== hash.digest('hex')) {
+    throw new Error('Le fichier téléchargé est corrompu : réessayez.');
+  }
+}
+
+const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+function extractZip(zip, dest) {
+  return new Promise((resolve, reject) => {
+    execFile(path.join(SYSTEM32, 'tar.exe'), ['-xf', zip, '-C', dest], { windowsHide: true }, (err) => {
+      if (!err) return resolve();
+      // Repli, plus lent : PowerShell.
+      execFile(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command',
+        `Expand-Archive -LiteralPath ${psQuote(zip)} -DestinationPath ${psQuote(dest)} -Force`],
+      { windowsHide: true }, (err2) => (err2 ? reject(new Error('Décompression impossible.')) : resolve()));
+    });
+  });
+}
+
+/* Le dossier de l'appli dans l'archive : celui qui contient l'exe et resources/app.asar. */
+function findAppDir(dir, depth = 0) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  if (entries.some((e) => e.isFile() && /\.exe$/i.test(e.name)) && fs.existsSync(path.join(dir, 'resources', 'app.asar'))) return dir;
+  if (depth >= 2) return null;
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    const found = findAppDir(path.join(dir, e.name), depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/* Les fichiers de l'appli sont verrouillés tant qu'elle tourne : un petit script
+ * attend sa fermeture, recopie la nouvelle version par-dessus (les modules
+ * ajoutés et le dossier donnees/ sont conservés), puis la relance. */
+function launchReplacement(srcDir, exeName) {
+  const noTrailing = (p) => p.replace(/\\$/, '\\.');
+  const script = [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    `$src = ${psQuote(noTrailing(srcDir))}`,
+    `$dst = ${psQuote(noTrailing(APP_DIR))}`,
+    `$exe = Join-Path $dst ${psQuote(exeName)}`,
+    `$robocopy = Join-Path $env:SystemRoot 'System32\\robocopy.exe'`,
+    `Wait-Process -Id ${process.pid} -Timeout 90`,
+    'Start-Sleep -Milliseconds 800',
+    '$ok = $false',
+    'for ($i = 0; $i -lt 30 -and -not $ok; $i++) {',
+    '  & $robocopy $src $dst /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS | Out-Null',
+    '  if ($LASTEXITCODE -lt 8) { $ok = $true } else { Start-Sleep -Seconds 1 }',
+    '}',
+    "$etat = if ($ok) { 'ok' } else { 'echec' }",
+    'Start-Process -FilePath $exe -ArgumentList "--maj=$etat"',
+  ].join('\r\n');
+  const file = path.join(UPDATE_TMP, 'installer.ps1');
+  fs.writeFileSync(file, '\uFEFF' + script, 'utf8');
+  spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', file],
+    { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+
+async function installApp(sender) {
+  if (installing) throw new Error('Une mise à jour est déjà en cours.');
+  const info = await checkApp();
+  if (!info.canInstall) throw new Error(info.reason);
+  const { asset } = lastRelease;
+  installing = true;
+  const progress = (p) => { if (!sender.isDestroyed()) sender.send('update:progress', p); };
+  try {
+    await fs.promises.rm(UPDATE_TMP, { recursive: true, force: true });
+    await fs.promises.mkdir(UPDATE_TMP, { recursive: true });
+    const zip = path.join(UPDATE_TMP, path.basename(asset.name));
+    await download(asset, zip, (received, total) => progress({ phase: 'download', received, total }));
+    progress({ phase: 'extract' });
+    const out = path.join(UPDATE_TMP, 'extrait');
+    await fs.promises.mkdir(out, { recursive: true });
+    await extractZip(zip, out);
+    const src = findAppDir(out);
+    if (!src) throw new Error('Archive inattendue : application introuvable dedans.');
+    const exes = fs.readdirSync(src).filter((f) => /\.exe$/i.test(f));
+    const exeName = exes.find((f) => f.toLowerCase() === path.basename(process.execPath).toLowerCase()) || exes[0];
+    await fs.promises.rm(zip, { force: true });
+    progress({ phase: 'restart' });
+    launchReplacement(src, exeName);
+    setTimeout(() => app.quit(), 400);
+    return true;
+  } catch (err) {
+    installing = false;
+    throw err;
+  }
+}
+
+ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged, justUpdated: JUST_UPDATED, releasesUrl: RELEASES_URL }));
+ipcMain.handle('update:modules-check', () => checkModules());
+ipcMain.handle('update:modules-install', () => installModules());
+ipcMain.handle('update:app-check', () => checkApp());
+ipcMain.handle('update:app-install', (e) => installApp(e.sender));
+
 /* ------------------------------------------------------------- fenêtre */
-const STATE_FILE = () => path.join(app.getPath('userData'), 'fenetre.json');
+const STATE_FILE =() => path.join(app.getPath('userData'), 'fenetre.json');
 
 function loadBounds() {
   try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')); } catch { return {}; }
@@ -222,6 +469,8 @@ if (!app.requestSingleInstanceLock()) {
       });
     });
     createWindow();
+    // Restes d'une mise à jour précédente (archive décompressée, script).
+    setTimeout(() => { if (!installing) fs.rm(UPDATE_TMP, { recursive: true, force: true }, () => {}); }, 8000);
   });
 
   app.on('window-all-closed', () => app.quit());

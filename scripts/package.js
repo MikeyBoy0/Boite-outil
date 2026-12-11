@@ -64,6 +64,15 @@ AJOUTER OU METTRE À JOUR UN MODULE
 RETIRER UN MODULE
   Supprimez son fichier du dossier « modules ».
 
+METTRE À JOUR (connexion Internet nécessaire)
+  Bouton « Mises à jour » (flèche en bas du menu) :
+  - « Mettre à jour les modules » ajoute les nouveaux modules publiés sur
+    GitHub et met à jour les autres, sans redémarrer ;
+  - « Mettre à jour l'application » télécharge la dernière version, remplace
+    les fichiers et relance l'application.
+  Vos modules ajoutés et vos réglages sont conservés.
+  Page du projet : https://github.com/MikeyBoy0/Boite-outil
+
 RÉGLAGES
   Le thème et la taille de la fenêtre sont enregistrés dans le dossier
   « donnees », créé au premier lancement. Rien n'est écrit ailleurs sur le PC.

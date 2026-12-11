@@ -32,10 +32,13 @@
     <nav class="nav" id="nav" aria-label="Modules"></nav>
     <div class="side-foot">
       <button type="button" class="foot-btn" id="btn-add" title="Ajouter des modules (.html au format de la plateforme)">
-        <span aria-hidden="true">＋</span> Ajouter un module
+        <span aria-hidden="true">＋</span> <span class="add-lbl">Ajouter un module</span>
       </button>
       <button type="button" class="foot-btn icon-only" id="btn-folder" title="Ouvrir le dossier des modules" hidden>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3.6l1.6 1.8h6.8a1.5 1.5 0 0 1 1.5 1.5v7.7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z"/></svg>
+      </button>
+      <button type="button" class="foot-btn icon-only" id="btn-update" title="Mises à jour (modules et application)" aria-haspopup="dialog" aria-expanded="false" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9"/><path d="m6.2 8.4 3.8 3.8 3.8-3.8"/><path d="M3.5 13.5v1.8a1.7 1.7 0 0 0 1.7 1.7h9.6a1.7 1.7 0 0 0 1.7-1.7v-1.8"/></svg>
       </button>
       <button type="button" class="foot-btn icon-only" id="btn-theme" title="Apparence" aria-haspopup="dialog" aria-expanded="false">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14Z" class="fill"/></svg>
@@ -71,6 +74,8 @@
   <div class="swatches" id="swatches"></div>
   <div class="pop-note">Changer de thème recharge le module ouvert.</div>
 </div>
+
+<div class="popover upd-pop" id="upd-pop" role="dialog" aria-label="Mises à jour" hidden></div>
 
 <div class="drop" id="drop" hidden>
   <div class="drop-box">

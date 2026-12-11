@@ -156,6 +156,34 @@ mark{ background:color-mix(in srgb, var(--amber) 30%, transparent); color:inheri
 .swatch[aria-pressed="true"]{ border-color:var(--text); box-shadow:inset 0 0 0 2px var(--bg-panel); }
 .pop-note{ margin-top:12px; font-size:11.5px; color:var(--text-dim); }
 
+/* ------------------------------------------------------ popover mises à jour */
+.upd-pop{ width:320px; }
+.pop-head{ display:flex; justify-content:space-between; align-items:baseline; }
+.pop-head .pop-title{ margin:0; }
+.pop-ver{ font:11px var(--mono); color:var(--text-dim); }
+.upd-act{ display:flex; align-items:center; gap:11px; width:100%; margin-top:10px; padding:9px 11px; border:1px solid var(--line); border-radius:10px; background:var(--bg); cursor:pointer; text-align:left; }
+.upd-act:hover:not(:disabled){ border-color:color-mix(in srgb, var(--amber) 70%, var(--line)); }
+.upd-act:disabled{ opacity:.55; cursor:default; }
+.upd-act svg{ width:20px; height:20px; flex:none; color:var(--amber); }
+.upd-act strong{ display:block; font-size:13px; }
+.upd-act small{ display:block; font-size:11.5px; color:var(--text-dim); line-height:1.35; }
+.upd-res{ margin:7px 2px 0; font-size:12.5px; line-height:1.45; }
+.upd-res.wait, .upd-res .dim{ color:var(--text-dim); }
+.upd-res.ok{ color:var(--green); }
+.upd-res.err{ color:var(--red); }
+.upd-res a{ color:var(--amber); }
+.upd-res .small{ margin-top:6px; font-size:11.5px; }
+.upd-sub{ margin-bottom:6px; }
+.upd-list{ max-height:190px; margin:0 0 8px; padding:0; overflow-y:auto; list-style:none; scrollbar-width:thin; }
+.upd-list li{ display:flex; align-items:center; gap:7px; padding:2px 0; }
+.upd-list .tag{ flex:none; padding:0 6px; border-radius:20px; background:color-mix(in srgb, var(--teal) 18%, transparent); color:var(--teal); font:600 10px/1.7 var(--mono); }
+.upd-list .tag.new{ background:color-mix(in srgb, var(--amber) 20%, transparent); color:var(--amber); }
+.upd-list .t{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.upd-go{ width:100%; padding:7px 10px; border:0; border-radius:8px; background:var(--amber); color:#0c1420; font-weight:700; font-size:12.5px; cursor:pointer; }
+.upd-go:hover{ opacity:.9; }
+.link{ padding:0; border:0; background:none; color:var(--amber); text-decoration:underline; cursor:pointer; font-size:inherit; }
+.bar{ height:6px; margin:4px 0 6px; overflow:hidden; border:1px solid var(--line); border-radius:3px; background:var(--bg); }
+.bar span{ display:block; height:100%; background:var(--amber); transition:width .15s; }
 /* ---------------------------------------------------- dépôt et notification */
 .drop{ position:fixed; inset:0; z-index:30; display:grid; place-items:center; padding:24px; background:color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter:blur(2px); }
 .drop[hidden]{ display:none; }

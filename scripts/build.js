@@ -5,7 +5,7 @@
  *  - utilisable tel quel dans un navigateur : les modules du dossier source y
  *    sont intégrés.
  *
- * Usage : node scripts/build.js [dossier des modules]   (défaut : ..)
+ * Usage : node scripts/build.js [dossier des modules]   (défaut : modules)
  */
 const fs = require('node:fs');
 const path = require('node:path');

@@ -21,6 +21,20 @@ Sans Windows, ou pour un essai rapide, `Boite-a-outils-navigateur.html` (égalem
 Releases) contient la même interface et tous les modules dans un seul fichier à ouvrir
 dans un navigateur.
 
+## Mettre à jour
+
+Le bouton **Mises à jour** (flèche ⤓ en bas du menu) propose deux actions :
+
+- **Mettre à jour les modules** : récupère les modules nouveaux ou modifiés de la branche
+  `main` de ce dépôt, sans redémarrer. Les modules que vous avez ajoutés vous-même sont
+  conservés.
+- **Mettre à jour l'application** : télécharge la dernière version publiée dans
+  [Releases](https://github.com/MikeyBoy0/Boite-outil/releases), remplace les fichiers et
+  relance l'application. Vos modules et vos réglages sont conservés.
+
+Il faut une connexion à Internet pour la mise à jour. Le reste de l'application fonctionne
+hors ligne.
+
 ## Modules inclus
 
 | Outils | Exercices | Jeux |
