@@ -142,7 +142,11 @@ function friendlyNetError(err) {
 async function fetchOk(url, accept) {
   let res;
   try {
-    res = await net.fetch(url, { headers: { Accept: accept || '*/*', 'X-GitHub-Api-Version': '2022-11-28' } });
+    // Jamais de réponse en cache : une version publiée il y a une minute doit être vue.
+    res = await net.fetch(url, {
+      cache: 'no-store',
+      headers: { Accept: accept || '*/*', 'Cache-Control': 'no-cache', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
   } catch (err) {
     throw new Error(friendlyNetError(err));
   }
@@ -228,10 +232,12 @@ async function checkApp() {
   else if (!asset) reason = 'Cette version ne contient pas d’archive Windows.';
   else if (!isWritable(APP_DIR)) reason = 'Le dossier de l’application est en lecture seule : téléchargez la nouvelle version à la main.';
   lastRelease = { rel, asset };
+  const cmp = compareVersions(latest, app.getVersion());
   return {
     current: app.getVersion(),
     latest,
-    newer: compareVersions(latest, app.getVersion()) > 0,
+    newer: cmp > 0,
+    older: cmp < 0,
     date: rel.published_at,
     url: rel.html_url || RELEASES_URL,
     size: asset ? asset.size : 0,
@@ -323,10 +329,14 @@ function launchReplacement(srcDir, exeName) {
     { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
-async function installApp(sender) {
+/* expected : la version que l'utilisateur a vue et acceptée. On n'installe
+ * jamais autre chose, ni une version plus ancienne que celle en place. */
+async function installApp(sender, expected) {
   if (installing) throw new Error('Une mise à jour est déjà en cours.');
   const info = await checkApp();
   if (!info.canInstall) throw new Error(info.reason);
+  if (info.older) throw new Error(`La dernière version publiée (${info.latest}) est plus ancienne que la vôtre (${info.current}) : rien à installer.`);
+  if (expected && info.latest !== expected) throw new Error(`La version ${info.latest} vient d’être publiée : relancez la recherche.`);
   const { asset } = lastRelease;
   installing = true;
   const progress = (p) => { if (!sender.isDestroyed()) sender.send('update:progress', p); };
@@ -358,7 +368,7 @@ ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isP
 ipcMain.handle('update:modules-check', () => checkModules());
 ipcMain.handle('update:modules-install', () => installModules());
 ipcMain.handle('update:app-check', () => checkApp());
-ipcMain.handle('update:app-install', (e) => installApp(e.sender));
+ipcMain.handle('update:app-install', (e, expected) => installApp(e.sender, typeof expected === 'string' ? expected : null));
 
 /* ------------------------------------------------------------- fenêtre */
 const STATE_FILE =() => path.join(app.getPath('userData'), 'fenetre.json');

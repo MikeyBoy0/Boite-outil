@@ -16,6 +16,6 @@ contextBridge.exposeInMainWorld('bao', {
   checkModuleUpdates: () => ipcRenderer.invoke('update:modules-check'),
   installModuleUpdates: () => ipcRenderer.invoke('update:modules-install'),
   checkAppUpdate: () => ipcRenderer.invoke('update:app-check'),
-  installAppUpdate: () => ipcRenderer.invoke('update:app-install'),
+  installAppUpdate: (expectedVersion) => ipcRenderer.invoke('update:app-install', expectedVersion),
   onUpdateProgress: (cb) => { ipcRenderer.on('update:progress', (_e, p) => cb(p)); },
 });

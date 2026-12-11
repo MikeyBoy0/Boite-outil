@@ -393,6 +393,10 @@
         '<button type="button" class="upd-go" data-act="app-install">Télécharger et redémarrer · ' + esc(mo(r.size)) + '</button>' +
         '<div class="dim small">L’application se ferme puis se rouvre seule. Vos modules et vos réglages sont conservés.</div></div>';
     }
+    if (r.older) {
+      return '<div class="upd-res ok">✓ Votre version (' + esc(r.current) + ') est plus récente que la dernière publiée (' +
+        esc(r.latest) + ').</div>';
+    }
     return '<div class="upd-res ok">✓ Vous avez la dernière version (' + esc(r.current) + '). ' +
       '<button type="button" class="link" data-act="app-install" title="Retélécharger et réinstaller cette version">Réinstaller</button></div>';
   }
@@ -437,10 +441,11 @@
       .then(renderUpd);
   }
   function installAppUpdate() {
+    var expected = upd.app && upd.app.result ? upd.app.result.latest : null;
     upd.app = { installing: true };
     upd.progress = null;
     renderUpd();
-    bao.installAppUpdate().catch(function (e) {
+    bao.installAppUpdate(expected).catch(function (e) {
       upd.app = { error: errText(e) };
       renderUpd();
       toast('Mise à jour impossible : ' + errText(e), true);
