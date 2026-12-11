@@ -172,7 +172,7 @@
     var n = state.modules.length;
     var html = '<div class="home"><div class="hero"><h1>Boîte à outils</h1><p>' +
       (n ? plural(n, 'module') + ' — outils, exercices et jeux, utilisables hors ligne. ' +
-        'Choisissez dans le menu ou cherchez avec <kbd>Ctrl K</kbd>.'
+        'Choisissez dans le menu<span class="kb-only"> ou cherchez avec <kbd>Ctrl K</kbd></span>.'
         : 'Aucun module pour l’instant.') + '</p></div>';
 
     groups(list).forEach(function (g) {
@@ -222,6 +222,7 @@
     var scheme = (root.dataset.theme === 'light') ? 'light' : 'dark';
     return '<style>:root{' + vars + 'color-scheme:' + scheme + ';}' +
       'html{background:var(--bg);padding:14px 20px 36px;scrollbar-color:var(--line) transparent;}' +
+      '@media (max-width:600px){html{padding:12px 12px 28px;}}' +
       'body{margin:0;font-family:var(--sans);color:var(--text);background:transparent;}</style>' + m.html;
   }
 
@@ -261,6 +262,7 @@
   }
 
   function route() {
+    closeDrawer();
     var m = /^#\/m\/([\w-]+)/.exec(location.hash);
     var mod = m && state.bySlug.get(m[1]);
     if (mod) { if (!state.current || state.current.slug !== mod.slug) openModule(mod); }
@@ -500,16 +502,46 @@
   });
 
   /* ------------------------------------------------------- menu & clavier */
+  // Grand écran : le menu se replie (choix mémorisé). Petit écran : c'est un
+  // tiroir qui s'ouvre par-dessus le contenu et se referme après un choix.
+  var smallMq = window.matchMedia('(max-width:760px)');
+  function sideVisible() {
+    return smallMq.matches ? root.classList.contains('side-open') : !root.classList.contains('side-hidden');
+  }
+  function syncSideBtn() {
+    var b = $('btn-side');
+    b.title = smallMq.matches ? 'Menu' : 'Afficher / masquer le menu (Ctrl+B)';
+    b.setAttribute('aria-label', smallMq.matches ? 'Menu' : 'Afficher ou masquer le menu');
+    b.setAttribute('aria-expanded', String(sideVisible()));
+  }
+  function closeDrawer() {
+    if (!root.classList.contains('side-open')) return;
+    root.classList.remove('side-open');
+    closePops();
+    syncSideBtn();
+  }
   function toggleSidebar(force) {
-    var hide = force === undefined ? !root.classList.contains('side-hidden') : !force;
-    root.classList.toggle('side-hidden', hide);
-    store.set('bao.sidebar', hide ? 'hidden' : 'shown');
+    var show = force === undefined ? !sideVisible() : !!force;
+    if (smallMq.matches) {
+      root.classList.toggle('side-open', show);
+      if (!show) closePops();
+    } else {
+      root.classList.toggle('side-hidden', !show);
+      store.set('bao.sidebar', show ? 'shown' : 'hidden');
+    }
+    syncSideBtn();
   }
   function focusSearch() {
-    if (root.classList.contains('side-hidden')) toggleSidebar(true);
+    if (!sideVisible()) toggleSidebar(true);
     els.q.focus();
     els.q.select();
   }
+  smallMq.addEventListener('change', function () { root.classList.remove('side-open'); syncSideBtn(); });
+  $('scrim').addEventListener('click', closeDrawer);
+  // Choisir un module (même celui déjà ouvert) ou l'accueil referme le tiroir.
+  els.nav.addEventListener('click', function (e) { if (e.target.closest('a')) closeDrawer(); });
+  document.querySelector('.brand').addEventListener('click', closeDrawer);
+  syncSideBtn();
 
   els.q.addEventListener('input', function () {
     state.query = els.q.value;
@@ -541,7 +573,10 @@
     if (mod && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); focusSearch(); }
     else if (mod && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); toggleSidebar(); }
     else if (e.key === '/' && !typing && !mod) { e.preventDefault(); focusSearch(); }
-    else if (e.key === 'Escape') closePops();
+    else if (e.key === 'Escape') {
+      if (POPS.some(function (p) { return !p.pop.hidden; })) closePops();
+      else closeDrawer();
+    }
   });
 
   $('btn-side').addEventListener('click', function () { toggleSidebar(); });

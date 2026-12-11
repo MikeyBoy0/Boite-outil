@@ -52,13 +52,13 @@ L'application n'est pas signée numériquement : Windows SmartScreen peut affich
 son empreinte SHA-256 :
 
 ```powershell
-Get-FileHash .\Boite-a-outils-1.2.1-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Boite-a-outils-1.2.2-win-x64.zip -Algorithm SHA256
 ```
 
-| Fichier (version 1.2.1) | SHA-256 |
+| Fichier (version 1.2.2) | SHA-256 |
 |---|---|
-| `Boite-a-outils-1.2.1-win-x64.zip` | `e2959cc883704c70886262440b9a9b2573fddd053c9ddb72a7bac4c7c8e03958` |
-| `Boite-a-outils-navigateur.html` | `025879095681aebbe6193d8ff73313b678d1830d59b58ad7aeddd1887c6f7647` |
+| `Boite-a-outils-1.2.2-win-x64.zip` | `b89d49f6d51177625b343f239d326e673e276a6b5d67c46e35d670fed6b65021` |
+| `Boite-a-outils-navigateur.html` | `9d8a8867888007f6649da4e5e508c9796e67d9d6b6eb3b9b8139d5e2fa97f080` |
 
 Les empreintes de chaque version sont aussi dans ses notes de version et dans le fichier
 `SHA256SUMS.txt` joint à la release. La mise à jour intégrée fait cette vérification

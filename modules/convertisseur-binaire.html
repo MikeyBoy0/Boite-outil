@@ -28,7 +28,7 @@ description: Convertit du texte ou des octets entre binaire, hexadécimal, octal
   .msg .warn{ color:var(--amber); }
   .msg .info{ color:var(--text-dim); }
 
-  .outs{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin-top:14px; }
+  .outs{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap:10px; margin-top:14px; }
   .out{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
   .out.src{ border-color:var(--amber); }
   .out-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
@@ -67,9 +67,9 @@ description: Convertit du texte ou des octets entre binaire, hexadécimal, octal
   .step .res{ color:var(--amber); font-family:var(--mono); font-weight:700; }
   .grp{ display:inline-block; padding:0 4px; border:1px dashed var(--line); border-radius:4px; margin:0 1px; font-family:var(--mono); }
   .grp.s{ border-style:solid; border-color:var(--teal); color:var(--teal); }
-  @media (max-width:600px){ .step{ grid-template-columns:1fr; } .bits{ grid-template-columns:repeat(8, 34px); } }
+  @media (max-width:600px){ .step{ grid-template-columns:1fr; } .bits{ grid-template-columns:repeat(8, minmax(0, 34px)); } }
 
-  .nums{ display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin-top:6px; }
+  .nums{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap:8px; margin-top:6px; }
   .num{ background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
   .num .v{ font-family:var(--mono); font-size:15px; color:var(--teal); font-weight:700; word-break:break-all; }
   .num .l{ font-size:11.5px; color:var(--text-dim); }

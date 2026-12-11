@@ -67,7 +67,8 @@ svg{ fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; str
 .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 :focus-visible{ outline:2px solid var(--amber); outline-offset:2px; }
 
-.app{ display:grid; grid-template-columns:var(--side-w) minmax(0,1fr); height:100vh; transition:grid-template-columns .18s ease; }
+.app{ display:grid; grid-template-columns:var(--side-w) minmax(0,1fr); height:100vh; height:100dvh; transition:grid-template-columns .18s ease; }
+.ico-burger, .scrim{ display:none; }
 .side-hidden .app{ grid-template-columns:0 minmax(0,1fr); }
 .side-hidden .side{ visibility:hidden; }
 
@@ -202,9 +203,24 @@ mark{ background:color-mix(in srgb, var(--amber) 30%, transparent); color:inheri
 .toast.err{ border-left-color:var(--red); }
 .toast.show{ opacity:1; transform:none; }
 
+/* Petit écran : le menu devient un tiroir, ouvert par le bouton burger. */
 @media (max-width:760px){
-  :root{ --side-w:236px; }
+  .app, .side-hidden .app{ grid-template-columns:minmax(0,1fr); }
+  .side{ position:fixed; z-index:15; top:0; bottom:0; left:0; width:min(300px, 86vw); visibility:hidden; transform:translateX(-102%);
+         transition:transform .2s ease, visibility .2s; box-shadow:0 0 40px -8px rgba(0,0,0,.6); }
+  .side-open .side{ visibility:visible; transform:none; }
+  .side-open .scrim{ display:block; position:fixed; z-index:14; inset:0; background:rgba(0,0,0,.45); }
+  .ico-panel{ display:none; }
+  .ico-burger{ display:block; }
+  .search kbd, .kb-only{ display:none; }
+  .search input{ padding-right:12px; font-size:16px; }    /* 16 px : pas de zoom automatique sur iPhone */
+  .nav-item{ padding:9.5px 10px; }
   .home{ padding:24px 16px 40px; }
+  .hero h1{ font-size:24px; }
   .tb-btn span{ display:none; }
+  .topbar{ padding:0 10px 0 6px; gap:6px; }
+  .tb-btn{ height:38px; min-width:38px; justify-content:center; }
+  .popover{ max-width:calc(100vw - 24px); }
+  .toast{ left:12px; right:12px; max-width:none; }
 }
 @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }

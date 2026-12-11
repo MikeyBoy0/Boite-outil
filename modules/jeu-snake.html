@@ -11,8 +11,8 @@ description: Le classique Snake : dirigez le serpent, mangez les pommes pour gra
   .score{ font-family:var(--mono); font-size:14px; color:var(--text-dim); }
   .score b{ color:var(--amber); font-size:16px; }
   .stage{ display:flex; flex-direction:column; align-items:center; gap:12px; }
-  .board-box{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:10px; }
-  canvas{ display:block; border-radius:6px; background:var(--bg); touch-action:none; }
+  .board-box{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:10px; max-width:100%; }
+  canvas{ display:block; max-width:100%; height:auto; border-radius:6px; background:var(--bg); touch-action:none; }
   .btns{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
   button.act{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:9px 18px;
               border-radius:8px; cursor:pointer; font-size:14px; }

@@ -46,6 +46,7 @@ description: Décode et encode le code des couleurs (4, 5 ou 6 anneaux) et calcu
   .big{ font-family:var(--mono); font-size:26px; font-weight:700; color:var(--amber); }
 
   table{ width:100%; border-collapse:collapse; margin-top:10px; }
+  .tbl-scroll{ overflow-x:auto; }   /* petit écran : le tableau défile seul, pas toute la page */
   th, td{ border:1px solid var(--line); padding:6px 9px; text-align:left; font-size:12.5px; }
   th{ background:var(--bg-panel); color:var(--amber); font-family:var(--mono); font-weight:600; }
   td.n{ font-family:var(--mono); }
@@ -150,7 +151,7 @@ description: Décode et encode le code des couleurs (4, 5 ou 6 anneaux) et calcu
 <!-- ================= TABLE DE RÉFÉRENCE ================= -->
 <div class="section">
   <h3>Table de référence</h3>
-  <table id="refTable"></table>
+  <div class="tbl-scroll"><table id="refTable"></table></div>
   <div class="hint">
     L'anneau de tolérance est repéré par un espacement légèrement plus grand.
     En cas de doute sur le sens de lecture : une lecture à l'envers donne
