@@ -6,7 +6,7 @@
  *   dist/Boite-a-outils/            ← le dossier à copier où l'on veut
  *     Boite a outils.exe
  *     modules/*.html                ← copiés depuis le dossier source
- *     LISEZ-MOI.txt
+ *     LISEZ-MOI.txt, LICENSE.txt
  *   dist/Boite-a-outils-<version>-win-x64.zip
  *   dist/Boite-a-outils-navigateur.html   ← même interface, sans installation
  */
@@ -54,6 +54,13 @@ LANCER
   Aucune installation : ce dossier peut être décompressé ou copié n'importe où
   (bureau, clé USB…). Tout ce dont l'application a besoin est dedans.
 
+PREMIER LANCEMENT : « WINDOWS A PROTÉGÉ VOTRE ORDINATEUR »
+  L'application n'est pas signée numériquement : Windows SmartScreen la
+  bloque la première fois. Cliquez sur « Informations complémentaires »
+  puis sur « Exécuter quand même ». Pour vérifier que le zip est bien celui
+  publié, comparez son empreinte SHA-256 avec celle de la page du projet :
+    Get-FileHash .\\Boite-a-outils-${pkg.version}-win-x64.zip
+
 AJOUTER OU METTRE À JOUR UN MODULE
   Le même fichier .html que celui importé sur la plateforme fonctionne ici.
   - déposez-le dans le dossier « modules »,
@@ -71,11 +78,20 @@ METTRE À JOUR (connexion Internet nécessaire)
   - « Mettre à jour l'application » télécharge la dernière version, remplace
     les fichiers et relance l'application.
   Vos modules ajoutés et vos réglages sont conservés.
+  Au démarrage, l'application demande à GitHub s'il y a du nouveau et affiche
+  une pastille sur le bouton si c'est le cas (aucune donnée personnelle n'est
+  envoyée). Cette vérification se désactive dans le même panneau.
   Page du projet : https://github.com/MikeyBoy0/Boite-outil
 
 RÉGLAGES
   Le thème et la taille de la fenêtre sont enregistrés dans le dossier
-  « donnees », créé au premier lancement. Rien n'est écrit ailleurs sur le PC.
+  « donnees », créé au premier lancement. Rien d'autre n'est écrit sur le PC,
+  à part les fichiers temporaires d'une mise à jour, effacés ensuite.
+
+LICENCE
+  Logiciel libre sous licence MIT (voir LICENSE.txt), © 2026 MikeyBoy0.
+  Electron et Chromium ont leurs propres licences : LICENSE.electron.txt et
+  LICENSES.chromium.html.
 
 RACCOURCIS
   Ctrl+K           rechercher un module
@@ -86,6 +102,7 @@ RACCOURCIS
   F5               recharger
 `;
 fs.writeFileSync(path.join(FOLDER, 'LISEZ-MOI.txt'), '\uFEFF' + readme.replace(/\n/g, '\r\n'));
+fs.writeFileSync(path.join(FOLDER, 'LICENSE.txt'), fs.readFileSync(path.join(APP, 'LICENSE'), 'utf8').replace(/\r?\n/g, '\r\n'));
 
 fs.copyFileSync(path.join(APP, 'www', 'index.html'), path.join(DIST, `${NAME}-navigateur.html`));
 

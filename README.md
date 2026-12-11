@@ -145,3 +145,12 @@ modules ailleurs : `$env:BAO_MODULES = "C:\chemin\vers\modules"`.
 | `F11` | plein écran |
 | `Ctrl +` / `Ctrl -` / `Ctrl 0` | zoom |
 | `Alt ←` / `Alt →` | module précédent / suivant dans l'historique |
+
+## Licence
+
+Logiciel libre sous [licence MIT](LICENSE), © 2026 MikeyBoy0 : vous pouvez l'utiliser, le
+modifier et le redistribuer, y compris ses modules, à condition de garder la mention de
+copyright et le texte de la licence. Il est fourni sans garantie.
+
+L'application embarque Electron (licence MIT) et Chromium (licences BSD et autres) :
+leurs textes sont fournis dans le zip (`LICENSE.electron.txt`, `LICENSES.chromium.html`).
