@@ -1,0 +1,373 @@
+<!--
+title: Modèle OSI interactif
+category: outil
+description: Les 7 couches du modèle OSI à explorer en cliquant : rôle, unité de données, adressage, protocoles, équipements, exemples concrets, pannes typiques, attaques et commandes de diagnostic ; recherche « où se situe… ? », schéma d'encapsulation et correspondance avec le modèle TCP/IP.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin:0 0 4px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  h3{ font-size:14px; margin:22px 0 10px; }
+  .sub{ margin:0 0 14px; color:var(--text-dim); font-size:13px; line-height:1.55; }
+  .sub b{ color:var(--text); }
+  .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  .search{ position:relative; }
+  .search input{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:10px 12px 10px 36px; border-radius:9px; font-size:14px; font-family:var(--sans); }
+  .search input:focus{ outline:none; border-color:var(--amber); }
+  .search::before{ content:'⌕'; position:absolute; left:12px; top:50%; transform:translateY(-52%); color:var(--text-dim); font-size:18px; pointer-events:none; }
+  .hits{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 2px; min-height:4px; }
+  .hit{ background:var(--bg-panel); border:1px solid var(--line); border-radius:8px; padding:5px 10px; font-size:12.5px; cursor:pointer; color:var(--text); font-family:var(--sans); text-align:left; }
+  .hit:hover{ border-color:var(--amber); }
+  .hit b{ color:var(--amber); font-family:var(--mono); }
+  .hit .nt{ color:var(--text-dim); }
+  .nohit{ font-size:12.5px; color:var(--text-dim); }
+
+  .layout{ display:grid; grid-template-columns:minmax(300px, 400px) 1fr; gap:16px; align-items:start; margin-top:12px; }
+  @media (max-width:860px){ .layout{ grid-template-columns:1fr; } }
+
+  .stack{ display:flex; flex-direction:column; gap:5px; }
+  .layer{ display:grid; grid-template-columns:36px 1fr auto; gap:10px; align-items:center; width:100%; text-align:left; padding:10px 12px; border-radius:10px; cursor:pointer; font-family:var(--sans); color:var(--text);
+    border:1px solid var(--line); background:color-mix(in srgb, var(--c) 10%, var(--bg-panel)); border-left:5px solid var(--c); transition:transform .12s, box-shadow .12s; }
+  .layer:hover{ transform:translateX(3px); }
+  .layer[aria-pressed="true"]{ background:color-mix(in srgb, var(--c) 24%, var(--bg-panel)); box-shadow:0 0 0 2px var(--c); }
+  .layer.found{ box-shadow:0 0 0 2px var(--amber); }
+  .layer .num{ width:32px; height:32px; border-radius:8px; display:grid; place-items:center; font-family:var(--mono); font-weight:800; font-size:16px; background:var(--c); color:#0c1420; }
+  .layer .nm{ font-weight:700; font-size:14.5px; line-height:1.2; }
+  .layer .en{ display:block; font-size:11px; color:var(--text-dim); font-weight:400; font-family:var(--mono); }
+  .layer .ex{ display:block; font-size:11.5px; color:var(--text-dim); font-weight:400; margin-top:2px; }
+  .layer .pdu{ font-family:var(--mono); font-size:11px; padding:2px 7px; border:1px solid var(--line); border-radius:999px; white-space:nowrap; color:var(--text); background:var(--bg); }
+  .mnemo{ font-size:12px; color:var(--text-dim); margin-top:8px; line-height:1.5; }
+  .mnemo b{ color:var(--amber); }
+
+  .detail{ background:var(--bg-panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; border-top:5px solid var(--c); }
+  .d-head{ display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .d-head .num{ width:42px; height:42px; border-radius:10px; display:grid; place-items:center; font-family:var(--mono); font-weight:800; font-size:21px; background:var(--c); color:#0c1420; flex:none; }
+  .d-head h4{ margin:0; font-size:18px; }
+  .d-head .en{ font-family:var(--mono); font-size:12px; color:var(--text-dim); }
+  .role{ font-size:13.5px; line-height:1.6; margin:8px 0 14px; }
+  .facts{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:14px; }
+  .fact{ background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:7px 10px; }
+  .fact .k{ font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); }
+  .fact .v{ font-size:13px; font-weight:600; margin-top:2px; }
+  .sec{ margin-top:12px; }
+  .sec h5{ margin:0 0 6px; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); font-weight:600; }
+  .items{ display:flex; flex-wrap:wrap; gap:6px; }
+  .item{ font-size:12.5px; padding:3px 9px; border-radius:7px; border:1px solid var(--line); background:var(--bg); }
+  .item.hl{ border-color:var(--amber); background:color-mix(in srgb, var(--amber) 16%, var(--bg)); }
+  .item i{ font-style:normal; color:var(--text-dim); font-size:11.5px; }
+  ul.lst{ margin:0; padding-left:18px; font-size:13px; line-height:1.6; }
+  ul.lst li::marker{ color:var(--c); }
+  code{ font-family:var(--mono); color:var(--teal); font-size:12.5px; }
+  .cmds{ display:flex; flex-wrap:wrap; gap:6px; }
+  .cmds code{ padding:2px 7px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
+  .navbtns{ display:flex; justify-content:space-between; margin-top:16px; gap:8px; }
+  .ghost{ background:transparent; border:1px solid var(--line); color:var(--text-dim); padding:6px 12px; border-radius:7px; cursor:pointer; font-size:12.5px; font-family:var(--sans); }
+  .ghost:hover:not(:disabled){ color:var(--text); border-color:var(--amber); }
+  .ghost:disabled{ opacity:.4; cursor:default; }
+
+  .enc{ background:var(--bg-panel); border:1px solid var(--line); border-radius:12px; padding:14px; overflow-x:auto; }
+  .enc-grid{ display:grid; grid-template-columns:150px 1.1fr 1fr 1fr 2.2fr .7fr; gap:5px; min-width:640px; }
+  .enc-grid .lbl{ font-size:12px; color:var(--text-dim); display:flex; align-items:center; }
+  .enc-grid .lbl b{ color:var(--text); margin-right:5px; font-family:var(--mono); }
+  .blk{ border-radius:6px; padding:7px 8px; font-size:11.5px; font-family:var(--mono); text-align:center; border:1px solid var(--line); background:var(--bg); cursor:pointer; color:var(--text); }
+  .blk.h{ background:color-mix(in srgb, var(--c) 22%, var(--bg)); border-color:color-mix(in srgb, var(--c) 60%, var(--line)); }
+  .blk.on{ box-shadow:0 0 0 2px var(--c); }
+  .blk.data{ background:color-mix(in srgb, var(--text) 6%, var(--bg)); }
+  .bitsline{ grid-column:2 / -1; font-family:var(--mono); font-size:11.5px; letter-spacing:.12em; color:var(--text-dim); padding:6px 8px; border:1px dashed var(--line); border-radius:6px; white-space:nowrap; overflow:hidden; }
+  .enc-note{ font-size:12.5px; color:var(--text-dim); margin-top:10px; line-height:1.55; }
+
+  table.tcp{ border-collapse:separate; border-spacing:4px; width:100%; }
+  table.tcp td{ border-radius:7px; padding:7px 10px; font-size:13px; text-align:center; border:1px solid var(--line); }
+  table.tcp td.osi{ background:color-mix(in srgb, var(--c) 14%, var(--bg-panel)); border-left:4px solid var(--c); text-align:left; cursor:pointer; }
+  table.tcp td.ip{ background:var(--bg-panel); font-weight:700; vertical-align:middle; }
+  table.tcp td.ip span{ display:block; font-weight:400; font-size:11.5px; color:var(--text-dim); margin-top:2px; }
+  table.tcp th{ font-family:var(--mono); font-size:11px; color:var(--text-dim); text-align:left; padding:0 4px; font-weight:600; }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.6; color:var(--text-dim); }
+  .doc-body b{ color:var(--text); }
+</style>
+
+<h2>🧅 Modèle OSI interactif</h2>
+<p class="sub">Cliquez sur une couche pour voir ce qui en fait partie. Les données <b>descendent</b> les couches à l'envoi
+(chacune ajoute son en-tête : c'est l'encapsulation) et les <b>remontent</b> à la réception.</p>
+
+<div class="search">
+  <label for="q" class="sr">Où se situe… ?</label>
+  <input id="q" type="search" placeholder="Où se situe… ? (ex. « TLS », « switch », « ARP », « port », « RJ45 », « VLAN »)" autocomplete="off" spellcheck="false">
+</div>
+<div class="hits" id="hits" aria-live="polite"></div>
+
+<div class="layout">
+  <div>
+    <div class="stack" id="stack" role="group" aria-label="Les 7 couches"></div>
+    <div class="mnemo">Moyen mnémotechnique, de 1 à 7 : <b>P</b>our <b>L</b>e <b>R</b>éseau, <b>T</b>out <b>S</b>e <b>P</b>asse <b>A</b>utomatiquement
+      (Physique, Liaison, Réseau, Transport, Session, Présentation, Application).<br>
+      En anglais, de 7 à 1 : <b>A</b>ll <b>P</b>eople <b>S</b>eem <b>T</b>o <b>N</b>eed <b>D</b>ata <b>P</b>rocessing.</div>
+  </div>
+  <div class="detail" id="detail"></div>
+</div>
+
+<h3>L'encapsulation : ce qui est ajouté à chaque couche</h3>
+<div class="enc" id="enc"></div>
+
+<h3>Correspondance avec le modèle TCP/IP</h3>
+<div class="enc"><table class="tcp" id="tcp"></table></div>
+
+<details class="doc">
+  <summary>📖 À quoi sert le modèle OSI ?</summary>
+  <div class="doc-body">
+    <p>Le modèle <b>OSI</b> (Open Systems Interconnection, ISO 7498, 1984) découpe la communication réseau en <b>7 couches</b>.
+    Chaque couche rend un service à celle du dessus et s'appuie sur celle du dessous ; deux machines « dialoguent » couche par
+    couche (la couche 4 d'un poste parle à la couche 4 du serveur).</p>
+    <p>Dans la pratique, Internet fonctionne avec le modèle <b>TCP/IP</b> (4 couches), mais on utilise OSI comme
+    <b>langage commun</b> : « un problème de couche 2 », « un pare-feu de niveau 7 », « un switch de niveau 3 ».</p>
+    <p><b>Pour dépanner</b>, on remonte souvent de la couche 1 à la 7 : le câble est-il branché (1) ? le port est-il dans le bon
+    VLAN (2) ? l'adresse IP et la passerelle sont-elles bonnes (3) ? le port est-il ouvert (4) ? le service répond-il (7) ?</p>
+    <p>Certains protocoles sont <b>à cheval</b> sur deux couches (ARP entre 2 et 3, TLS entre 4 et 7…) : les classements
+    varient selon les cours, l'important est de savoir justifier.</p>
+  </div>
+</details>
+
+<script>
+/* Couleur de chaque couche : dérivée des variables de thème. */
+const COLORS = {
+  7: 'var(--amber)', 6: 'color-mix(in srgb, var(--amber) 65%, var(--red))', 5: 'color-mix(in srgb, var(--red) 75%, var(--amber))',
+  4: 'var(--green)', 3: 'var(--teal)', 2: 'color-mix(in srgb, var(--teal) 55%, var(--text-dim))', 1: 'var(--text-dim)',
+};
+
+/* Éléments : texte, ou [texte, précision]. */
+const LAYERS = {
+  7: {
+    name: 'Application', en: 'Application layer', pdu: 'Données', tcpip: 'Application',
+    short: 'HTTP, DNS, DHCP, SSH, SMTP…',
+    role: 'Point de contact entre le réseau et les logiciels : elle fournit les <b>services réseau</b> aux applications (web, messagerie, transfert de fichiers, résolution de noms, administration à distance). Ce n\'est pas le logiciel lui-même (le navigateur) mais le protocole qu\'il utilise (HTTP).',
+    addr: 'Noms : URL, noms DNS, adresses e-mail',
+    protocols: ['HTTP / HTTPS', 'DNS', 'DHCP', 'FTP', 'SFTP', 'TFTP', 'SMTP', 'IMAP', 'POP3', 'SSH', 'Telnet', 'SNMP', 'LDAP', 'NTP', 'RDP', 'SMB / CIFS', 'NFS', 'SIP', 'Syslog', 'Kerberos', 'RADIUS', 'MQTT'],
+    equipment: ['Pare-feu applicatif (WAF)', 'Proxy / reverse proxy', ['Répartiteur de charge', 'niveau 7'], 'Serveurs (web, DNS, mail…)', ['Pare-feu nouvelle génération', 'inspection applicative']],
+    examples: ['Un navigateur qui demande une page web', 'Une requête DNS « quelle est l\'IP de exemple.fr ? »', 'Un poste qui obtient son IP par DHCP', 'Un client mail qui envoie un message', 'Une connexion SSH à un serveur'],
+    problems: ['Service arrêté ou mal configuré', 'Erreur HTTP 404 (introuvable), 403 (interdit), 500 (erreur serveur)', 'Le nom ne se résout pas (DNS)', 'Identifiants refusés', 'Pas d\'adresse obtenue (serveur DHCP absent → APIPA 169.254.x.x)'],
+    attacks: ['Injection SQL, XSS', 'Hameçonnage (phishing)', 'Empoisonnement DNS', 'Force brute sur les mots de passe', 'Faux serveur DHCP (rogue DHCP)', 'Logiciels malveillants'],
+    cmds: ['curl -I https://site', 'nslookup / dig', 'systemctl status <service>', 'Get-Service'],
+  },
+  6: {
+    name: 'Présentation', en: 'Presentation layer', pdu: 'Données', tcpip: 'Application',
+    short: 'Codage, chiffrement, compression',
+    role: 'Le « traducteur » : elle met les données dans un <b>format commun</b> compréhensible par les deux machines — codage des caractères, formats de fichiers, <b>compression</b> et <b>chiffrement</b>.',
+    addr: 'Aucun',
+    protocols: [['TLS / SSL', 'chiffrement, souvent classé ici'], 'ASCII', 'Unicode / UTF-8', 'JPEG', 'PNG', 'GIF', 'MPEG / MP4', 'MP3', 'MIME', 'Base64', 'gzip / compression', 'JSON', 'XML'],
+    equipment: [['Aucun équipement dédié', 'traitement logiciel'], ['Boîtier de déchiffrement TLS', 'inspection SSL']],
+    examples: ['Un « é » codé C3 A9 en UTF-8', 'Une image envoyée en JPEG', 'Une page compressée en gzip avant envoi', 'Le chiffrement d\'une connexion HTTPS', 'Une pièce jointe convertie en Base64'],
+    problems: ['Caractères mal affichés (« Ã© » au lieu de « é ») : mauvais codage', 'Certificat TLS expiré ou non reconnu', 'Format de fichier non pris en charge'],
+    attacks: ['Rétrogradation du chiffrement (downgrade)', 'SSL stripping (forcer HTTP au lieu de HTTPS)', 'Faux certificats'],
+    cmds: ['openssl s_client -connect hote:443', 'file <fichier>', 'iconv'],
+  },
+  5: {
+    name: 'Session', en: 'Session layer', pdu: 'Données', tcpip: 'Application',
+    short: 'Ouverture, maintien, fermeture du dialogue',
+    role: 'Elle <b>ouvre, maintient, synchronise et ferme</b> le dialogue entre deux applications : qui parle quand, reprise après coupure grâce à des points de synchronisation, fermeture propre.',
+    addr: 'Identifiants de session',
+    protocols: ['NetBIOS', 'RPC', 'SOCKS', ['PPTP', 'contrôle du tunnel'], ['API des sockets', 'jonction avec la couche 4'], ['SMB', 'gestion des sessions'], ['SIP', 'établissement d\'appel, souvent classé en 7']],
+    equipment: [['Aucun équipement dédié', 'traitement logiciel']],
+    examples: ['Rester connecté à un site après authentification', 'Reprendre un téléchargement interrompu', 'Une visioconférence qui synchronise son et image', 'La déconnexion automatique après inactivité'],
+    problems: ['Session expirée (déconnexion après inactivité)', 'Délai dépassé (timeout)', 'Connexions qui se coupent régulièrement'],
+    attacks: ['Vol ou détournement de session (session hijacking)', 'Vol de cookie de session', 'Rejeu (replay)'],
+    cmds: ['netstat -ano', 'klist (tickets Kerberos)'],
+  },
+  4: {
+    name: 'Transport', en: 'Transport layer', pdu: 'Segment (TCP) / Datagramme (UDP)', tcpip: 'Transport',
+    short: 'TCP, UDP, ports',
+    role: 'Transport <b>de bout en bout</b> entre deux <b>processus</b> : découpage en segments, numérotation, <b>ports</b> pour savoir à quelle application livrer. <b>TCP</b> garantit l\'arrivée et l\'ordre (connexion en 3 temps, acquittements, retransmissions) ; <b>UDP</b> privilégie la rapidité, sans garantie.',
+    addr: 'Ports (0 à 65 535) : 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS, 3389 RDP…',
+    protocols: ['TCP', 'UDP', ['QUIC', 'au-dessus d\'UDP, utilisé par HTTP/3'], 'SCTP', ['Ports', 'multiplexage des applications'], ['Poignée de main SYN / SYN-ACK / ACK', 'ouverture TCP'], ['Contrôle de flux', 'fenêtre glissante']],
+    equipment: [['Pare-feu à états', 'filtrage par ports'], ['Répartiteur de charge', 'niveau 4'], ['NAT / PAT', 'traduction des ports']],
+    examples: ['Le navigateur ouvre une connexion TCP vers le port 443', 'Une requête DNS part en UDP vers le port 53', 'Un appel vidéo en UDP : mieux vaut une image perdue qu\'une image en retard', 'Un téléchargement retransmet les segments perdus'],
+    problems: ['Port fermé ou filtré par un pare-feu', 'Service qui n\'écoute pas sur le bon port', 'Lenteurs dues aux pertes et retransmissions', 'Port déjà utilisé par un autre programme'],
+    attacks: ['Scan de ports', 'SYN flood (déni de service)', 'Détournement de connexion TCP'],
+    cmds: ['ss -tulpn', 'netstat -ano', 'nc -zv hote port', 'Test-NetConnection hote -Port 443', 'nmap'],
+  },
+  3: {
+    name: 'Réseau', en: 'Network layer', pdu: 'Paquet', tcpip: 'Internet',
+    short: 'IP, routage, ICMP',
+    role: '<b>Adressage logique</b> (adresses IP) et <b>routage</b> : elle choisit le chemin des paquets à travers plusieurs réseaux, de routeur en routeur, jusqu\'au réseau de destination.',
+    addr: 'Adresse IP (IPv4 sur 32 bits, IPv6 sur 128 bits), masque, passerelle',
+    protocols: ['IPv4', 'IPv6', ['ICMP', 'ping, traceroute'], ['ARP', 'à cheval sur 2 et 3'], 'IPsec', 'OSPF', 'RIP', 'EIGRP', ['BGP', 'routage entre opérateurs, transporté par TCP'], ['NAT', 'traduction d\'adresses'], 'IGMP'],
+    equipment: ['Routeur', ['Commutateur de niveau 3', 'switch L3'], ['Pare-feu', 'filtrage par adresses IP'], 'Box Internet (partie routeur)'],
+    examples: ['Un paquet qui part de 192.168.1.10 vers 8.8.8.8 en passant par la passerelle', 'Un ping qui vérifie qu\'une machine répond', 'Un routeur qui choisit la meilleure route avec OSPF', 'La box qui traduit les IP privées en IP publique (NAT)'],
+    problems: ['Mauvaise adresse IP ou mauvais masque', 'Passerelle par défaut absente ou erronée', 'Pas de route vers le réseau de destination', 'Conflit d\'adresses IP', 'TTL expiré (boucle de routage)'],
+    attacks: ['Usurpation d\'adresse IP (IP spoofing)', 'Inondation ICMP (ping flood, smurf)', 'Injection de fausses routes'],
+    cmds: ['ip a / ipconfig', 'ip r / route print', 'ping', 'traceroute / tracert', 'show ip route'],
+  },
+  2: {
+    name: 'Liaison de données', en: 'Data link layer', pdu: 'Trame', tcpip: 'Accès réseau',
+    short: 'Ethernet, MAC, switch, VLAN',
+    role: 'Transfert des <b>trames</b> entre machines d\'un <b>même réseau local</b> : adressage physique (<b>MAC</b>), accès au support, détection des erreurs de transmission (FCS/CRC). Deux sous-couches : LLC et MAC.',
+    addr: 'Adresse MAC sur 48 bits (ex. 00:1A:2B:3C:4D:5E)',
+    protocols: [['Ethernet', 'IEEE 802.3'], ['Wi-Fi', 'IEEE 802.11, partie MAC'], ['VLAN', 'IEEE 802.1Q'], ['STP / RSTP', 'anti-boucles'], ['LACP', 'agrégation de liens'], ['ARP', 'à cheval sur 2 et 3'], 'PPP', ['802.1X', 'authentification sur le port'], 'CDP / LLDP', ['MPLS', '« couche 2,5 »']],
+    equipment: [['Commutateur (switch)', 'niveau 2'], ['Pont (bridge)'], ['Point d\'accès Wi-Fi'], ['Carte réseau', 'porte l\'adresse MAC']],
+    examples: ['Un switch qui apprend sur quel port se trouve chaque adresse MAC', 'Un port de switch placé dans le VLAN 10', 'ARP : « qui a l\'adresse 192.168.1.1 ? » → réponse avec une MAC', 'Spanning Tree qui bloque un lien pour éviter une boucle'],
+    problems: ['Port dans le mauvais VLAN', 'Boucle de commutation → tempête de broadcast', 'Port bloqué par port-security', 'Mauvais duplex (half/full) → lenteurs et erreurs', 'Trunk qui n\'autorise pas le VLAN'],
+    attacks: ['Usurpation ARP (ARP spoofing) → homme du milieu', 'Inondation de la table MAC (MAC flooding)', 'Saut de VLAN (VLAN hopping)', 'Usurpation d\'adresse MAC'],
+    cmds: ['ip neigh / arp -a', 'show mac address-table', 'show vlan brief', 'show interfaces trunk', 'show spanning-tree'],
+  },
+  1: {
+    name: 'Physique', en: 'Physical layer', pdu: 'Bit', tcpip: 'Accès réseau',
+    short: 'Câbles, fibre, ondes radio',
+    role: 'Transmission des <b>bits</b> bruts sur le support : signaux <b>électriques</b> (cuivre), <b>lumineux</b> (fibre) ou <b>radio</b> (Wi-Fi). Elle définit connecteurs, câbles, tensions, fréquences et débits.',
+    addr: 'Aucun',
+    protocols: [['Câble à paires torsadées', 'Cat 5e, 6, 6a'], 'Connecteur RJ45', ['Fibre optique', 'monomode / multimode'], 'Connecteurs LC / SC', 'Câble coaxial', ['Ondes radio', 'Wi-Fi, Bluetooth, 4G/5G'], '100BASE-TX / 1000BASE-T', 'PoE (alimentation par Ethernet)', 'DSL / fibre FTTH', 'Codage du signal'],
+    equipment: ['Concentrateur (hub)', 'Répéteur', 'Convertisseur de média', 'Module SFP', 'Modem', 'Panneau de brassage', 'Câbles et cordons'],
+    examples: ['Un câble RJ45 entre le poste et la prise murale', 'Une liaison fibre entre deux bâtiments', 'Le signal radio entre un portable et la borne Wi-Fi', 'La LED de lien qui s\'allume sur la carte réseau'],
+    problems: ['Câble débranché ou abîmé (LED de lien éteinte)', 'Câble cuivre de plus de 100 m', 'Interférences Wi-Fi, mur trop épais', 'Erreurs CRC dues à un câble défectueux', 'Mauvais module SFP ou mauvaise fibre'],
+    attacks: ['Écoute sur le câble (tap)', 'Brouillage radio (jamming)', 'Accès physique aux équipements', 'Coupure ou sabotage du câblage'],
+    cmds: ['ethtool eth0', 'show interfaces (erreurs CRC)', 'Testeur de câble'],
+  },
+};
+
+/* Index de recherche « où se situe… ? » : éléments + synonymes courants. */
+const ALIASES = {
+  switch: 'Commutateur (switch)', commutateur: 'Commutateur (switch)', hub: 'Concentrateur (hub)', router: 'Routeur', routeur: 'Routeur',
+  mac: 'Adresse MAC', ip: 'Adresse IP', port: 'Ports', ports: 'Ports', https: 'HTTP / HTTPS', ssl: 'TLS / SSL', cable: 'Câble à paires torsadées',
+  wifi: 'Wi-Fi', ethernet: 'Ethernet', firewall: 'Pare-feu', 'pare-feu': 'Pare-feu', vlan: 'VLAN', ping: 'ICMP', traceroute: 'ICMP', fibre: 'Fibre optique',
+  trame: 'Trame', paquet: 'Paquet', segment: 'Segment', bit: 'Bit', datagramme: 'Datagramme', chiffrement: 'TLS / SSL', proxy: 'Proxy / reverse proxy',
+};
+const INDEX = [];
+for (const n of [7, 6, 5, 4, 3, 2, 1]) {
+  const L = LAYERS[n];
+  const push = (it, kind) => { const [t, note] = Array.isArray(it) ? it : [it, '']; INDEX.push({ t, note, n, kind }); };
+  L.protocols.forEach((x) => push(x, 'protocole / norme'));
+  L.equipment.forEach((x) => push(x, 'équipement'));
+  push(['Adresse ' + (n === 3 ? 'IP' : n === 2 ? 'MAC' : ''), ''], 'adressage');
+  L.pdu.split(' / ').forEach((p) => push([p.replace(/ \(.*\)/, ''), 'unité de données'], 'PDU'));
+}
+const PDU_FIX = { Segment: 4, Datagramme: 4, Paquet: 3, Trame: 2, Bit: 1 };
+INDEX.forEach((e) => { if (PDU_FIX[e.t]) e.n = PDU_FIX[e.t]; });
+
+const state = { sel: 7, q: '' };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/* Correspondance en début de mot : « ip » trouve IPv4 et « Adresse IP », pas SIP ni « équipement ». */
+const wordStart = (text, k) => new RegExp('(^|[^a-z0-9])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(norm(text));
+
+function matches(q) {
+  const k = norm(q.trim());
+  if (!k) return [];
+  const alias = ALIASES[k];
+  const res = INDEX.filter((e) => e.t && (wordStart(e.t, k) || (alias && e.t === alias)));
+  const seen = new Set();
+  return res.filter((e) => { const key = e.t + e.n; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 14);
+}
+
+function renderStack() {
+  const hitLayers = new Set(matches(state.q).map((e) => e.n));
+  $('stack').innerHTML = [7, 6, 5, 4, 3, 2, 1].map((n) => {
+    const L = LAYERS[n];
+    return `<button type="button" class="layer${hitLayers.has(n) ? ' found' : ''}" data-n="${n}" style="--c:${COLORS[n]}" aria-pressed="${state.sel === n}" aria-label="Couche ${n} — ${esc(L.name)} : ${esc(L.short)}">` +
+      `<span class="num">${n}</span><span><span class="nm">${esc(L.name)}</span><span class="en">${esc(L.en)}</span><span class="ex">${esc(L.short)}</span></span>` +
+      `<span class="pdu">${esc(L.pdu.split(' (')[0].replace(' / Datagramme', '…'))}</span></button>`;
+  }).join('');
+}
+
+function itemHtml(it) {
+  const [t, note] = Array.isArray(it) ? it : [it, ''];
+  const k = norm(state.q.trim());
+  const alias = ALIASES[k];
+  const hl = k && (wordStart(t, k) || t === alias);
+  return `<span class="item${hl ? ' hl' : ''}">${esc(t)}${note ? ` <i>· ${esc(note)}</i>` : ''}</span>`;
+}
+
+function renderDetail() {
+  const n = state.sel, L = LAYERS[n];
+  $('detail').style.setProperty('--c', COLORS[n]);
+  $('detail').innerHTML =
+    `<div class="d-head"><span class="num">${n}</span><div><h4>Couche ${n} — ${esc(L.name)}</h4><span class="en">${esc(L.en)}</span></div></div>` +
+    `<p class="role">${L.role}</p>` +
+    '<div class="facts">' +
+    `<div class="fact"><div class="k">Unité de données (PDU)</div><div class="v">${esc(L.pdu)}</div></div>` +
+    `<div class="fact"><div class="k">Adressage</div><div class="v">${esc(L.addr)}</div></div>` +
+    `<div class="fact"><div class="k">Couche TCP/IP</div><div class="v">${esc(L.tcpip)}</div></div>` +
+    '</div>' +
+    `<div class="sec"><h5>Protocoles, normes et notions</h5><div class="items">${L.protocols.map(itemHtml).join('')}</div></div>` +
+    `<div class="sec"><h5>Équipements</h5><div class="items">${L.equipment.map(itemHtml).join('')}</div></div>` +
+    `<div class="sec"><h5>Exemples concrets</h5><ul class="lst">${L.examples.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` +
+    `<div class="sec"><h5>Pannes typiques à cette couche</h5><ul class="lst">${L.problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` +
+    `<div class="sec"><h5>Attaques associées</h5><ul class="lst">${L.attacks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` +
+    `<div class="sec"><h5>Pour diagnostiquer</h5><div class="cmds">${L.cmds.map((x) => `<code>${esc(x)}</code>`).join('')}</div></div>` +
+    '<div class="navbtns">' +
+    (n < 7 ? `<button type="button" class="ghost" data-go="${n + 1}">↑ Couche ${n + 1} · ${esc(LAYERS[n + 1].name)}</button>` : '<span></span>') +
+    (n > 1 ? `<button type="button" class="ghost" data-go="${n - 1}">Couche ${n - 1} · ${esc(LAYERS[n - 1].name)} ↓</button>` : '<span></span>') +
+    '</div>';
+}
+
+function renderHits() {
+  if (!state.q.trim()) { $('hits').innerHTML = ''; return; }
+  const res = matches(state.q);
+  if (!res.length) { $('hits').innerHTML = '<span class="nohit">Rien trouvé : essayez un protocole (DNS, TCP), un équipement (routeur) ou une notion (MAC, port).</span>'; return; }
+  $('hits').innerHTML = res.map((e) => `<button type="button" class="hit" data-n="${e.n}">${esc(e.t)} → <b>couche ${e.n}</b> ${esc(LAYERS[e.n].name)}` +
+    `${e.note ? ` <span class="nt">(${esc(e.note)})</span>` : ''}</button>`).join('');
+}
+
+/* Encapsulation : une requête web qui descend les couches. */
+const ENC_ROWS = [
+  { n: 7, lbl: 'Couches 7-5', name: 'Données', cells: [[4, 5, 'Requête HTTP : GET /index.html', 'data']] },
+  { n: 4, lbl: 'Couche 4', name: 'Segment', cells: [[3, 4, 'En-tête TCP\nports 51234 → 443', 'h'], [4, 5, 'Données', 'data']] },
+  { n: 3, lbl: 'Couche 3', name: 'Paquet', cells: [[2, 3, 'En-tête IP\n192.168.1.10 → 93.184.215.14', 'h'], [3, 5, 'Segment TCP', 'data']] },
+  { n: 2, lbl: 'Couche 2', name: 'Trame', cells: [[1, 2, 'En-tête Ethernet\nMAC source → MAC passerelle', 'h'], [2, 5, 'Paquet IP', 'data'], [5, 6, 'FCS\n(contrôle)', 'h']] },
+];
+function renderEnc() {
+  let h = '<div class="enc-grid">';
+  ENC_ROWS.forEach((r, i) => {
+    h += `<div class="lbl" style="grid-row:${i + 1}"><b>${r.name}</b>${r.lbl}</div>`;
+    r.cells.forEach(([a, b, txt, cls]) => {
+      h += `<div class="blk ${cls}${state.sel === r.n || (r.n === 7 && state.sel >= 5) ? ' on' : ''}" data-n="${r.n}" style="grid-row:${i + 1};grid-column:${a + 1} / ${b + 1};--c:${COLORS[r.n]}">${esc(txt).replace(/\n/g, '<br>')}</div>`;
+    });
+  });
+  h += `<div class="lbl" style="grid-row:5"><b>Bits</b>Couche 1</div><div class="bitsline blk${state.sel === 1 ? ' on' : ''}" data-n="1" style="grid-row:5;--c:${COLORS[1]}">01000101 00000000 00000101 11011100 10110010 01101011 01000000 00000000 01000000 00000110 …</div>`;
+  h += '</div><div class="enc-note">À l\'envoi, chaque couche <b>ajoute son en-tête</b> devant ce que lui donne la couche du dessus (la couche 2 ajoute aussi un FCS à la fin), puis la couche 1 transmet le tout sous forme de bits. À la réception, chaque couche <b>retire</b> son en-tête et passe le reste au-dessus. Cliquez sur un bloc pour ouvrir la couche correspondante.</div>';
+  $('enc').innerHTML = h;
+}
+
+function renderTcp() {
+  const ip = { 7: ['Application', 'HTTP, DNS, SSH…', 3], 4: ['Transport', 'TCP, UDP', 1], 3: ['Internet', 'IP, ICMP', 1], 2: ['Accès réseau', 'Ethernet, Wi-Fi', 2] };
+  let h = '<tr><th>Modèle OSI (7 couches)</th><th>Modèle TCP/IP (4 couches)</th></tr>';
+  for (const n of [7, 6, 5, 4, 3, 2, 1]) {
+    h += `<tr><td class="osi" data-n="${n}" style="--c:${COLORS[n]}"><b>${n}</b> · ${esc(LAYERS[n].name)}</td>`;
+    if (ip[n]) h += `<td class="ip" rowspan="${ip[n][2]}">${ip[n][0]}<span>${ip[n][1]}</span></td>`;
+    h += '</tr>';
+  }
+  $('tcp').innerHTML = h;
+}
+
+function select(n) {
+  state.sel = Math.max(1, Math.min(7, n));
+  renderStack(); renderDetail(); renderEnc();
+}
+
+$('q').addEventListener('input', (e) => {
+  state.q = e.target.value;
+  const res = matches(state.q);
+  if (res.length && !res.some((r) => r.n === state.sel)) state.sel = res[0].n;
+  renderHits(); renderStack(); renderDetail(); renderEnc();
+});
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-n], [data-go]');
+  if (!t || t.disabled) return;
+  select(+(t.dataset.go || t.dataset.n));
+  if (t.closest('#enc, #tcp, #hits') && window.innerWidth < 860) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+document.addEventListener('keydown', (e) => {
+  if (document.activeElement === $('q')) return;
+  if (e.key === 'ArrowUp' && state.sel < 7) { e.preventDefault(); select(state.sel + 1); }
+  else if (e.key === 'ArrowDown' && state.sel > 1) { e.preventDefault(); select(state.sel - 1); }
+});
+
+renderTcp();
+select(7);
+</script>

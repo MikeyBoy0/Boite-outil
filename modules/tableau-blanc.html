@@ -1,0 +1,466 @@
+<!--
+title: Tableau blanc
+category: outil
+description: Pour faire cours en direct : dessin à la souris et au stylet (l'appui module l'épaisseur du trait), huit couleurs, trois calibres, gomme, annulation et export PNG sur votre machine. Rien n'est enregistré côté serveur.
+-->
+<style>
+  * { box-sizing: border-box; }
+  .tb { display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); color: var(--text); }
+
+  .tb-barre {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg-panel);
+  }
+  .tb-groupe { display: flex; align-items: center; gap: 6px; }
+  .tb-legende {
+    font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--text-dim); margin-right: 2px;
+  }
+
+  .tb-couleur {
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--line); padding: 0; background: none;
+  }
+  .tb-couleur span { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .tb-couleur[aria-pressed="true"] { border-color: var(--amber); transform: scale(1.15); }
+
+  .tb-bouton {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--bg-panel-2);
+    color: var(--text); font-size: 13px; font-family: inherit;
+  }
+  .tb-bouton:hover { border-color: var(--amber); }
+  .tb-bouton[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+  .tb-bouton:disabled { opacity: .4; cursor: not-allowed; }
+
+  .tb-calibre { width: 34px; height: 30px; display: grid; place-items: center; }
+  .tb-calibre i { display: block; border-radius: 50%; background: currentColor; }
+
+  /*
+   * `touch-action: none` n'est pas cosmétique : sans lui, le navigateur
+   * interprète le glissement du doigt ou du stylet comme un défilement de la
+   * page, et le trait ne se dessine qu'une fois sur deux.
+   */
+  /*
+   * ⚠️ **4:3, pas « toute la largeur sur 62 % de la hauteur ».** La première
+   * version donnait un bandeau très allongé sur un écran de PC — on écrit au
+   * tableau, on ne remplit pas une frise. Le rapport est donc fixe, et c'est la
+   * hauteur disponible qui borne la taille.
+   */
+  .tb-toile {
+    width: 100%; aspect-ratio: 4 / 3; max-height: 72vh;
+    margin-inline: auto; display: block;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: #ffffff; cursor: crosshair; touch-action: none;
+  }
+
+  /* En plein écran, c'est l'enveloppe entière qui passe — barre d'outils
+     comprise. Un tableau blanc sans ses couleurs ni sa gomme n'est plus un
+     outil, et le bouton doit rester atteignable pour en sortir. */
+  .tb:fullscreen {
+    background: var(--bg);
+    padding: 12px;
+    justify-content: flex-start;
+  }
+  .tb:fullscreen .tb-toile {
+    aspect-ratio: auto;
+    flex: 1;
+    max-height: none;
+    height: auto;
+  }
+
+  .tb-pied {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    font-size: 12px; color: var(--text-dim);
+  }
+  .tb-etat { font-family: var(--mono); }
+</style>
+
+<div class="tb">
+  <div class="tb-barre">
+    <div class="tb-groupe" id="tb-couleurs">
+      <span class="tb-legende">Couleur</span>
+    </div>
+
+    <div class="tb-groupe" id="tb-calibres">
+      <span class="tb-legende">Trait</span>
+    </div>
+
+    <div class="tb-groupe">
+      <button type="button" class="tb-bouton" id="tb-gomme" aria-pressed="false">Gomme</button>
+      <button type="button" class="tb-bouton" id="tb-annuler" disabled>Annuler</button>
+      <button type="button" class="tb-bouton" id="tb-effacer">Tout effacer</button>
+    </div>
+
+    <div class="tb-groupe">
+      <button type="button" class="tb-bouton" id="tb-plein-ecran">Plein écran</button>
+      <button type="button" class="tb-bouton" id="tb-export">Exporter en PNG</button>
+    </div>
+  </div>
+
+  <canvas class="tb-toile" id="tb-toile"></canvas>
+
+  <div class="tb-pied">
+    <span id="tb-message">Dessinez à la souris ou au stylet. L'appui du stylet épaissit le trait.</span>
+    <span class="tb-etat" id="tb-compteur">0 trait</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var COULEURS = [
+    { nom: "Noir", valeur: "#1a1a1a" },
+    { nom: "Rouge", valeur: "#e5484d" },
+    { nom: "Orange", valeur: "#f76b15" },
+    { nom: "Vert", valeur: "#30a46c" },
+    { nom: "Bleu", valeur: "#0090ff" },
+    { nom: "Violet", valeur: "#8e4ec6" },
+    { nom: "Rose", valeur: "#e93d82" },
+    { nom: "Gris", valeur: "#8b8d98" }
+  ];
+  var CALIBRES = [
+    { nom: "Fin", valeur: 2 },
+    { nom: "Moyen", valeur: 5 },
+    { nom: "Épais", valeur: 11 }
+  ];
+  var FOND = "#ffffff";
+
+  var toile = document.getElementById("tb-toile");
+  var ctx = toile.getContext("2d");
+  var message = document.getElementById("tb-message");
+  var compteur = document.getElementById("tb-compteur");
+  var boutonAnnuler = document.getElementById("tb-annuler");
+  var boutonGomme = document.getElementById("tb-gomme");
+
+  /*
+   * On garde les traits, pas seulement les pixels.
+   *
+   * C'est ce qui rend possibles l'annulation **et** le redimensionnement : la
+   * toile d'un canvas se vide dès qu'on change sa taille en pixels, ce qui
+   * arrive à chaque rotation de tablette. Sans cette liste, le cours dessiné
+   * disparaîtrait en tournant l'écran.
+   */
+  var traits = [];
+  var traitEnCours = null;
+  var couleur = COULEURS[0].valeur;
+  var calibre = CALIBRES[1].valeur;
+  var gomme = false;
+
+  // ---------------------------------------------------------------- outils
+  function construireBarre() {
+    var zoneCouleurs = document.getElementById("tb-couleurs");
+    COULEURS.forEach(function (c, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tb-couleur";
+      b.title = c.nom;
+      b.setAttribute("aria-label", "Couleur " + c.nom);
+      b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+      var pastille = document.createElement("span");
+      pastille.style.background = c.valeur;
+      b.appendChild(pastille);
+      b.addEventListener("click", function () {
+        couleur = c.valeur;
+        gomme = false;
+        boutonGomme.setAttribute("aria-pressed", "false");
+        majBoutons(zoneCouleurs, b);
+      });
+      zoneCouleurs.appendChild(b);
+    });
+
+    var zoneCalibres = document.getElementById("tb-calibres");
+    CALIBRES.forEach(function (c, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tb-bouton tb-calibre";
+      b.title = c.nom;
+      b.setAttribute("aria-label", "Trait " + c.nom);
+      b.setAttribute("aria-pressed", i === 1 ? "true" : "false");
+      var point = document.createElement("i");
+      point.style.width = c.valeur + 2 + "px";
+      point.style.height = c.valeur + 2 + "px";
+      b.appendChild(point);
+      b.addEventListener("click", function () {
+        calibre = c.valeur;
+        majBoutons(zoneCalibres, b);
+      });
+      zoneCalibres.appendChild(b);
+    });
+  }
+
+  function majBoutons(zone, actif) {
+    var boutons = zone.querySelectorAll("button");
+    for (var i = 0; i < boutons.length; i++) {
+      boutons[i].setAttribute("aria-pressed", boutons[i] === actif ? "true" : "false");
+    }
+  }
+
+  // ------------------------------------------------------------ rendu
+  function dimensionner() {
+    /*
+     * Un canvas a deux tailles : celle de sa boîte (CSS) et celle de sa grille
+     * de pixels. Les faire coïncider au ratio de l'écran est ce qui évite le
+     * trait baveux sur écran à haute densité.
+     */
+    var ratio = window.devicePixelRatio || 1;
+    var boite = toile.getBoundingClientRect();
+    toile.width = Math.round(boite.width * ratio);
+    toile.height = Math.round(boite.height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    redessiner();
+  }
+
+  function redessiner() {
+    var boite = toile.getBoundingClientRect();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = FOND;
+    ctx.fillRect(0, 0, toile.width, toile.height);
+    ctx.restore();
+
+    for (var i = 0; i < traits.length; i++) tracer(traits[i]);
+    compteur.textContent = traits.length + (traits.length > 1 ? " traits" : " trait");
+    boutonAnnuler.disabled = traits.length === 0;
+    void boite;
+  }
+
+  function tracer(trait) {
+    var points = trait.points;
+    if (!points.length) return;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // La gomme retire au lieu de peindre en blanc : un trait effacé le reste
+    // même si le fond change un jour.
+    ctx.globalCompositeOperation = trait.gomme ? "destination-out" : "source-over";
+    ctx.strokeStyle = trait.couleur;
+
+    if (points.length === 1) {
+      ctx.fillStyle = trait.couleur;
+      ctx.globalCompositeOperation = trait.gomme ? "destination-out" : "source-over";
+      ctx.beginPath();
+      ctx.arc(points[0].x, points[0].y, points[0].e / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    /*
+     * Chaque segment est tracé séparément parce que son épaisseur lui est
+     * propre : au stylet, l'appui varie **pendant** le trait. Un seul `stroke`
+     * pour tout le trait donnerait une épaisseur unique et perdrait le relief.
+     */
+    for (var i = 1; i < points.length; i++) {
+      var a = points[i - 1];
+      var b = points[i];
+      ctx.beginPath();
+      ctx.lineWidth = (a.e + b.e) / 2;
+      ctx.moveTo(a.x, a.y);
+      // Courbe quadratique vers le milieu du segment : le tracé est lissé sans
+      // décaler le trait par rapport au geste.
+      ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------ le geste
+  function position(evenement) {
+    var boite = toile.getBoundingClientRect();
+    return { x: evenement.clientX - boite.left, y: evenement.clientY - boite.top };
+  }
+
+  function epaisseur(evenement) {
+    /*
+     * `pressure` vaut 0,5 pour une souris et 0 quand le matériel ne mesure
+     * rien : on ne module donc que si la valeur est plausible et qu'il s'agit
+     * bien d'un stylet. Sinon, l'épaisseur choisie s'applique telle quelle.
+     */
+    var base = gomme ? calibre * 2.5 : calibre;
+    if (evenement.pointerType !== "pen" || !evenement.pressure) return base;
+    return base * (0.35 + 1.3 * evenement.pressure);
+  }
+
+  toile.addEventListener("pointerdown", function (evenement) {
+    if (evenement.button !== 0 && evenement.pointerType === "mouse") return;
+    toile.setPointerCapture(evenement.pointerId);
+    var p = position(evenement);
+    traitEnCours = {
+      couleur: couleur,
+      gomme: gomme,
+      points: [{ x: p.x, y: p.y, e: epaisseur(evenement) }]
+    };
+    traits.push(traitEnCours);
+    tracer(traitEnCours);
+    boutonAnnuler.disabled = false;
+  });
+
+  toile.addEventListener("pointermove", function (evenement) {
+    if (!traitEnCours) return;
+    /*
+     * `getCoalescedEvents` rend les positions que le navigateur a regroupées
+     * en un seul événement. Sans elles, un geste rapide au stylet devient une
+     * suite de segments droits — c'est la différence entre une courbe et un
+     * polygone.
+     */
+    var bruts = evenement.getCoalescedEvents ? evenement.getCoalescedEvents() : [];
+    // ⚠️ Le repli n'est pas théorique : `getCoalescedEvents()` rend un tableau
+    // **vide** pour un événement qui ne vient pas du matériel — et le trait ne
+    // se dessinait pas du tout. Sans cette ligne, seul le point de départ est
+    // posé.
+    if (!bruts.length) bruts = [evenement];
+    for (var i = 0; i < bruts.length; i++) {
+      var p = position(bruts[i]);
+      traitEnCours.points.push({ x: p.x, y: p.y, e: epaisseur(bruts[i]) });
+    }
+    // On ne redessine pas tout : seul le trait en cours est repris.
+    tracer(traitEnCours);
+  });
+
+  function terminer() {
+    if (!traitEnCours) return;
+    traitEnCours = null;
+    redessiner();
+  }
+  toile.addEventListener("pointerup", terminer);
+  toile.addEventListener("pointercancel", terminer);
+  toile.addEventListener("pointerleave", terminer);
+
+  // ------------------------------------------------------------ commandes
+  boutonGomme.addEventListener("click", function () {
+    gomme = !gomme;
+    boutonGomme.setAttribute("aria-pressed", gomme ? "true" : "false");
+  });
+
+  boutonAnnuler.addEventListener("click", function () {
+    traits.pop();
+    redessiner();
+  });
+
+  /*
+   * ⚠️ **Pas de `window.confirm` ici, et c'est le correctif d'un vrai défaut.**
+   *
+   * Le module s'exécute dans un cadre en bac à sable **sans `allow-modals`** :
+   * une demande de confirmation native y rend `false` **en silence**, sans
+   * jamais rien afficher. Le bouton « Tout effacer » ne faisait donc rien du tout — et rien
+   * dans la console ne le disait. Signalé par le responsable, 2026-08-13.
+   *
+   * La confirmation se fait donc **dans le bouton lui-même** : un premier clic
+   * demande, un second efface, et l'oubli se rattrape tout seul au bout de
+   * quatre secondes. Aucune boîte de dialogue, donc rien qui dépende d'une
+   * permission du cadre.
+   */
+  var boutonEffacer = document.getElementById("tb-effacer");
+  var effacementArme = null;
+
+  function desarmerEffacement() {
+    window.clearTimeout(effacementArme);
+    effacementArme = null;
+    boutonEffacer.textContent = "Tout effacer";
+    boutonEffacer.removeAttribute("aria-pressed");
+  }
+
+  boutonEffacer.addEventListener("click", function () {
+    if (!traits.length) {
+      message.textContent = "Le tableau est déjà vide.";
+      return;
+    }
+    if (effacementArme === null) {
+      boutonEffacer.textContent = "Confirmer l'effacement ?";
+      boutonEffacer.setAttribute("aria-pressed", "true");
+      message.textContent = "Un second clic efface tout. L'annulation ne le rendra pas.";
+      effacementArme = window.setTimeout(desarmerEffacement, 4000);
+      return;
+    }
+    desarmerEffacement();
+    traits = [];
+    redessiner();
+    message.textContent = "Tableau effacé.";
+  });
+
+  /*
+   * Plein écran : c'est l'enveloppe complète qui passe, barre d'outils comprise.
+   *
+   * ⚠️ Le cadre doit porter `allowFullScreen` (`components/CadreModule.jsx`) —
+   * sans lui, la demande est refusée par le navigateur et le bouton ne ferait
+   * rien, exactement comme le `confirm` ci-dessus.
+   */
+  var enveloppe = document.querySelector(".tb");
+  var boutonPleinEcran = document.getElementById("tb-plein-ecran");
+
+  boutonPleinEcran.addEventListener("click", function () {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+      return;
+    }
+    var demande = enveloppe.requestFullscreen && enveloppe.requestFullscreen();
+    if (demande && demande.catch) {
+      demande.catch(function () {
+        message.textContent =
+          "Le plein écran a été refusé par le navigateur. Le tableau reste utilisable ici.";
+      });
+    }
+  });
+
+  document.addEventListener("fullscreenchange", function () {
+    var actif = Boolean(document.fullscreenElement);
+    boutonPleinEcran.textContent = actif ? "Quitter le plein écran" : "Plein écran";
+    // La toile change de taille : sans redimensionner, le dessin serait étiré.
+    dimensionner();
+  });
+
+  /*
+   * Export : le module ne peut pas déclencher le téléchargement lui-même.
+   *
+   * Il s'exécute dans un cadre en bac à sable **sans** `allow-downloads` — un
+   * `<a download>` y est ignoré en silence, ce qui est le pire des cas : le
+   * bouton semble marcher et rien n'arrive. Il envoie donc l'image à la page,
+   * qui est de plein droit et déclenche l'enregistrement.
+   *
+   * Rien ne quitte la machine : l'image est fabriquée ici, remise à la page qui
+   * encadre, et écrite dans les téléchargements. Aucun serveur n'est appelé
+   * (décision D116 : le tableau blanc n'enregistre rien).
+   */
+  document.getElementById("tb-export").addEventListener("click", function () {
+    if (!traits.length) {
+      message.textContent = "Le tableau est vide : il n'y a rien à exporter.";
+      return;
+    }
+    /*
+     * ⚠️ On recompose sur un fond blanc au lieu d'exporter la toile telle
+     * quelle. La gomme travaille en `destination-out` : elle rend les pixels
+     * **transparents**, y compris le fond. À l'écran cela ne se voit pas — la
+     * toile est blanche en CSS —, mais un PNG exporté directement serait
+     * **troué**, et les trous deviendraient noirs dans la plupart des visionneuses.
+     */
+    var plat = document.createElement("canvas");
+    plat.width = toile.width;
+    plat.height = toile.height;
+    var ctxPlat = plat.getContext("2d");
+    ctxPlat.fillStyle = FOND;
+    ctxPlat.fillRect(0, 0, plat.width, plat.height);
+    ctxPlat.drawImage(toile, 0, 0);
+    var donnees = plat.toDataURL("image/png");
+    // Le nom part **sans extension** : la page ajoute `.png` elle-même, après
+    // avoir réduit ce nom aux caractères sûrs. Un point ne survivrait pas au
+    // filtre, et « tableau.png » reviendrait en « tableaupng.png ».
+    var horodatage = new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "h");
+    window.parent.postMessage(
+      { type: "libreskool:telecharger", nom: "tableau-" + horodatage, donnees: donnees },
+      "*"
+    );
+    message.textContent = "Image envoyée à vos téléchargements.";
+  });
+
+  // ------------------------------------------------------------ démarrage
+  construireBarre();
+  dimensionner();
+  window.addEventListener("resize", dimensionner);
+})();
+</script>

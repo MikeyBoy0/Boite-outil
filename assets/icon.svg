@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="boite" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc21a"/>
+      <stop offset="1" stop-color="#ec8f00"/>
+    </linearGradient>
+    <linearGradient id="bord" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="1" stop-color="#ffc83a"/>
+    </linearGradient>
+  </defs>
+  <!-- les modules qui dépassent de la boîte -->
+  <rect x="11" y="9" width="15" height="22" rx="3.5" fill="#34d1c0" transform="rotate(-12 18.5 20)"/>
+  <rect x="24.5" y="5" width="15" height="24" rx="3.5" fill="#e5586b"/>
+  <rect x="38" y="9" width="15" height="22" rx="3.5" fill="#3778e3" transform="rotate(12 45.5 20)"/>
+  <!-- la boîte -->
+  <rect x="7" y="27" width="50" height="31" rx="6" fill="url(#boite)"/>
+  <rect x="4" y="23" width="56" height="10" rx="4" fill="url(#bord)"/>
+  <rect x="7" y="33" width="50" height="2.2" fill="#b86a00" opacity=".45"/>
+  <rect x="24" y="41" width="16" height="7" rx="3.5" fill="#0c1420" opacity=".4"/>
+</svg>

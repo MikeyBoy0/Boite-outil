@@ -1,0 +1,169 @@
+<!--
+title: Calculateur de sous-réseaux IPv4
+category: outil
+description: Calcule adresse réseau, broadcast, plage d'hôtes, classe et découpage en sous-réseaux.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .layout{ display:grid; grid-template-columns: 1fr 1fr; gap:20px; align-items:start; }
+  @media (max-width:640px){ .layout{ grid-template-columns: 1fr; } }
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); margin-bottom:6px; font-family:var(--mono); }
+  input, select{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:9px 12px; border-radius:8px; font-size:14px; font-family:var(--mono); }
+  button{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:10px 20px; border-radius:8px; cursor:pointer; font-size:14px; }
+  button:hover{ opacity:0.88; }
+  .result-panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  .result-panel .caption{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); margin-bottom:12px; }
+  .result-row{ display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .result-row:last-child{ border-bottom:none; }
+  .result-row .k{ color:var(--text-dim); }
+  .result-row .v{ font-family:var(--mono); color:var(--teal); font-weight:600; }
+  .error{ color:var(--red); font-size:13px; margin-top:8px; }
+  .split-panel{ margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+  .split-panel h3{ font-size:14px; margin:0 0 12px; }
+  .row-inline{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:12px; }
+  .row-inline .field{ margin-bottom:0; flex:1; min-width:140px; }
+  table{ width:100%; border-collapse:collapse; margin-top:10px; }
+  th, td{ border:1px solid var(--line); padding:7px 10px; text-align:left; font-size:12.5px; }
+  th{ background:var(--bg-panel); color:var(--amber); font-family:var(--mono); font-weight:600; }
+  td{ font-family:var(--mono); }
+</style>
+
+<h2>🧮 Calculateur de sous-réseaux IPv4</h2>
+
+<div class="layout">
+  <div>
+    <div class="field">
+      <label>Adresse IP</label>
+      <input type="text" id="ipInput" placeholder="Ex: 192.168.1.10" value="192.168.1.10">
+    </div>
+    <div class="field">
+      <label>Masque (CIDR)</label>
+      <select id="cidrInput"></select>
+    </div>
+    <button onclick="calculate()">Calculer</button>
+    <div id="errorMsg" class="error"></div>
+  </div>
+
+  <div class="result-panel">
+    <div class="caption">Résultat</div>
+    <div id="resultRows"></div>
+  </div>
+</div>
+
+<div class="split-panel">
+  <h3>Découper en sous-réseaux égaux</h3>
+  <div class="row-inline">
+    <div class="field">
+      <label>Nombre de sous-réseaux</label>
+      <select id="subnetCount">
+        <option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option>
+      </select>
+    </div>
+    <button onclick="splitSubnets()">Découper</button>
+  </div>
+  <div id="splitResult"></div>
+</div>
+
+<script>
+const cidrSelect = document.getElementById('cidrInput');
+for (let i = 8; i <= 30; i++) {
+  const opt = document.createElement('option');
+  opt.value = i;
+  opt.textContent = '/' + i;
+  if (i === 24) opt.selected = true;
+  cidrSelect.appendChild(opt);
+}
+
+function ipToInt(ip) {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some(p => isNaN(p) || p < 0 || p > 255)) return null;
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+}
+function intToIp(int) {
+  return [(int >>> 24) & 255, (int >>> 16) & 255, (int >>> 8) & 255, int & 255].join('.');
+}
+function maskFromCidr(cidr) {
+  return cidr === 0 ? 0 : (0xFFFFFFFF << (32 - cidr)) >>> 0;
+}
+function ipClass(firstOctet) {
+  if (firstOctet < 128) return 'A';
+  if (firstOctet < 192) return 'B';
+  if (firstOctet < 224) return 'C';
+  if (firstOctet < 240) return 'D (multicast)';
+  return 'E (réservée)';
+}
+
+function computeSubnetInfo(ipInt, cidr) {
+  const mask = maskFromCidr(cidr);
+  const network = (ipInt & mask) >>> 0;
+  const broadcast = (network | (~mask >>> 0)) >>> 0;
+  const hostCount = cidr >= 31 ? 0 : Math.pow(2, 32 - cidr) - 2;
+  const firstHost = cidr >= 31 ? network : network + 1;
+  const lastHost = cidr >= 31 ? broadcast : broadcast - 1;
+  return { network, broadcast, mask, hostCount, firstHost, lastHost };
+}
+
+function calculate() {
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.textContent = '';
+  const ip = document.getElementById('ipInput').value.trim();
+  const cidr = parseInt(document.getElementById('cidrInput').value);
+  const ipInt = ipToInt(ip);
+  if (ipInt === null) {
+    errorEl.textContent = 'Adresse IP invalide.';
+    document.getElementById('resultRows').innerHTML = '';
+    return;
+  }
+  const info = computeSubnetInfo(ipInt, cidr);
+  const firstOctet = (ipInt >>> 24) & 255;
+  const rows = [
+    ['Adresse IP', ip + ' /' + cidr],
+    ['Masque de sous-réseau', intToIp(info.mask)],
+    ['Masque générique (wildcard)', intToIp(~info.mask >>> 0)],
+    ['Adresse réseau', intToIp(info.network)],
+    ['Adresse de broadcast', intToIp(info.broadcast)],
+    ['Première IP utilisable', info.hostCount > 0 ? intToIp(info.firstHost) : '—'],
+    ['Dernière IP utilisable', info.hostCount > 0 ? intToIp(info.lastHost) : '—'],
+    ["Nombre d'hôtes utilisables", info.hostCount],
+    ['Classe', ipClass(firstOctet)],
+  ];
+  document.getElementById('resultRows').innerHTML = rows.map(r =>
+    `<div class="result-row"><span class="k">${r[0]}</span><span class="v">${r[1]}</span></div>`
+  ).join('');
+}
+
+function splitSubnets() {
+  const ip = document.getElementById('ipInput').value.trim();
+  const cidr = parseInt(document.getElementById('cidrInput').value);
+  const count = parseInt(document.getElementById('subnetCount').value);
+  const ipInt = ipToInt(ip);
+  const resultEl = document.getElementById('splitResult');
+  if (ipInt === null) {
+    resultEl.innerHTML = '<div class="error">Adresse IP invalide.</div>';
+    return;
+  }
+  const bitsNeeded = Math.ceil(Math.log2(count));
+  const newCidr = cidr + bitsNeeded;
+  if (newCidr > 30) {
+    resultEl.innerHTML = '<div class="error">Impossible : pas assez de bits disponibles pour ce découpage.</div>';
+    return;
+  }
+  const baseNetwork = ipInt & maskFromCidr(cidr);
+  const blockSize = Math.pow(2, 32 - newCidr);
+  let html = '<table><tr><th>#</th><th>Réseau</th><th>Plage utilisable</th><th>Broadcast</th></tr>';
+  for (let i = 0; i < count; i++) {
+    const netInt = (baseNetwork + i * blockSize) >>> 0;
+    const info = computeSubnetInfo(netInt, newCidr);
+    html += `<tr><td>${i+1}</td><td>${intToIp(info.network)}/${newCidr}</td>` +
+            `<td>${intToIp(info.firstHost)} - ${intToIp(info.lastHost)}</td>` +
+            `<td>${intToIp(info.broadcast)}</td></tr>`;
+  }
+  html += '</table>';
+  resultEl.innerHTML = html;
+}
+
+calculate();
+</script>

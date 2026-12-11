@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boîte à outils</title>
+<link rel="icon" href="/*@FAVICON@*/">
+<script>
+  /* Avant le premier rendu : appliquer le thème mémorisé, sans flash. */
+  try {
+    var t = localStorage.getItem('bao.theme'), a = localStorage.getItem('bao.accent');
+    if (t && t !== 'dark') document.documentElement.dataset.theme = t;
+    if (a) document.documentElement.dataset.accent = a;
+    if (localStorage.getItem('bao.sidebar') === 'hidden') document.documentElement.classList.add('side-hidden');
+  } catch (e) {}
+</script>
+<style>/*@CSS@*/</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <a class="brand" href="#/" title="Accueil">
+      <img class="brand-logo" src="/*@FAVICON@*/" alt="">
+      <span class="brand-txt"><strong>Boîte à outils</strong><span id="brand-count"></span></span>
+    </a>
+    <label class="search">
+      <span class="sr-only">Rechercher un module</span>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+      <input id="q" type="search" placeholder="Rechercher…" autocomplete="off" spellcheck="false">
+      <kbd>Ctrl K</kbd>
+    </label>
+    <nav class="nav" id="nav" aria-label="Modules"></nav>
+    <div class="side-foot">
+      <button type="button" class="foot-btn" id="btn-add" title="Ajouter des modules (.html au format de la plateforme)">
+        <span aria-hidden="true">＋</span> Ajouter un module
+      </button>
+      <button type="button" class="foot-btn icon-only" id="btn-folder" title="Ouvrir le dossier des modules" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3.6l1.6 1.8h6.8a1.5 1.5 0 0 1 1.5 1.5v7.7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z"/></svg>
+      </button>
+      <button type="button" class="foot-btn icon-only" id="btn-theme" title="Apparence" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14Z" class="fill"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button type="button" class="tb-btn" id="btn-side" title="Afficher / masquer le menu (Ctrl+B)" aria-controls="side">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></svg>
+      </button>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="tb-actions" id="tb-actions" hidden>
+        <button type="button" class="tb-btn" id="btn-reload" title="Recharger le module (remet à zéro)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.5 3.5v3.6h-3.6"/></svg>
+          <span>Recharger</span>
+        </button>
+      </div>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div class="popover" id="theme-pop" role="dialog" aria-label="Apparence" hidden>
+  <div class="pop-title">Thème</div>
+  <div class="seg" id="seg-theme">
+    <button type="button" data-theme="dark">Sombre</button>
+    <button type="button" data-theme="oled">OLED</button>
+    <button type="button" data-theme="light">Clair</button>
+  </div>
+  <div class="pop-title">Couleur d'accent</div>
+  <div class="swatches" id="swatches"></div>
+  <div class="pop-note">Changer de thème recharge le module ouvert.</div>
+</div>
+
+<div class="drop" id="drop" hidden>
+  <div class="drop-box">
+    <div class="drop-ico" aria-hidden="true">⇩</div>
+    <strong>Déposez vos modules ici</strong>
+    <span>Fichiers .html au format de la plateforme</span>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file-input" accept=".html,.htm,text/html" multiple hidden>
+
+<script>window.__BAO__ = /*@DATA@*/;</script>
+<script>/*@PARSER@*/</script>
+<script>/*@APP@*/</script>
+</body>
+</html>

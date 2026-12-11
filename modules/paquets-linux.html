@@ -1,0 +1,473 @@
+<!--
+title: Paquets Linux — infos et commandes
+category: outil
+description: Catalogue hors ligne de près de 90 paquets courants (serveurs, réseau, sécurité, système) : nom selon la distribution (Debian/Ubuntu, Fedora/RHEL, Arch, Alpine), commandes fournies, service, ports, fichiers de configuration, et tableau des commandes apt / dnf / pacman / zypper / apk.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin:0 0 4px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .sub{ margin:0 0 14px; color:var(--text-dim); font-size:13px; line-height:1.55; }
+  .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  .bar{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin-bottom:12px; }
+  .bar .lbl{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); }
+  .seg{ display:inline-flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:9px; padding:3px; background:var(--bg); gap:2px; }
+  .seg button{ background:transparent; border:0; color:var(--text-dim); padding:6px 11px; border-radius:6px; cursor:pointer; font-size:13px; font-family:var(--sans); }
+  .seg button:hover{ color:var(--text); }
+  .seg button[aria-pressed="true"]{ background:var(--amber); color:#0c1420; font-weight:700; }
+
+  .tabs{ display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .tab{ background:transparent; border:0; border-bottom:2px solid transparent; color:var(--text-dim); padding:9px 14px; cursor:pointer; font-size:14px; font-weight:600; font-family:var(--sans); margin-bottom:-1px; }
+  .tab[aria-selected="true"]{ color:var(--text); border-bottom-color:var(--amber); }
+
+  .search{ position:relative; margin-bottom:10px; }
+  .search input{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:10px 12px 10px 36px; border-radius:9px; font-size:14px; font-family:var(--sans); }
+  .search input:focus{ outline:none; border-color:var(--amber); }
+  .search::before{ content:'⌕'; position:absolute; left:12px; top:50%; transform:translateY(-52%); color:var(--text-dim); font-size:18px; pointer-events:none; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip{ background:transparent; border:1px solid var(--line); color:var(--text-dim); padding:4px 10px; border-radius:999px; cursor:pointer; font-size:12px; font-family:var(--sans); }
+  .chip:hover{ color:var(--text); border-color:var(--amber); }
+  .chip[aria-pressed="true"]{ background:var(--amber); border-color:var(--amber); color:#0c1420; font-weight:700; }
+  .chip .n{ font-family:var(--mono); font-size:10.5px; opacity:.75; margin-left:4px; }
+  .count{ font-family:var(--mono); font-size:11.5px; color:var(--text-dim); margin:2px 0 10px; text-transform:uppercase; letter-spacing:.05em; }
+
+  .pkgs{ border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  details.pkg{ border-top:1px solid var(--line); background:var(--bg-panel); }
+  details.pkg:first-child{ border-top:none; }
+  details.pkg > summary{ list-style:none; cursor:pointer; display:grid; grid-template-columns:minmax(170px, 26%) 1fr auto; gap:6px 14px; align-items:center; padding:10px 12px; }
+  details.pkg > summary::-webkit-details-marker{ display:none; }
+  details.pkg > summary:hover{ background:var(--bg-panel-2); }
+  details.pkg[open] > summary{ background:var(--bg-panel-2); border-bottom:1px solid var(--line); }
+  .pname{ font-weight:700; font-size:14px; }
+  .pname::before{ content:'▸ '; color:var(--amber); }
+  details.pkg[open] .pname::before{ content:'▾ '; }
+  .pcat{ display:block; font-family:var(--mono); font-size:10.5px; color:var(--text-dim); font-weight:400; margin-top:1px; }
+  .pdesc{ font-size:13px; color:var(--text-dim); line-height:1.45; }
+  .inst{ display:flex; align-items:center; gap:6px; }
+  @media (max-width:760px){ details.pkg > summary{ grid-template-columns:1fr; } }
+
+  code.c{ font-family:var(--mono); font-size:12.5px; color:var(--teal); word-break:break-word; }
+  .ph{ color:var(--amber); font-style:italic; }
+  .copy{ flex:none; background:transparent; border:1px solid var(--line); color:var(--text-dim); border-radius:6px; padding:3px 8px; cursor:pointer; font-size:11.5px; font-family:var(--sans); }
+  .copy:hover{ color:var(--text); border-color:var(--amber); }
+  .copy.ok{ color:var(--green); border-color:var(--green); }
+  .none{ color:var(--text-dim); font-style:italic; font-size:12.5px; }
+
+  .detail{ padding:12px 14px 14px; display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px 22px; }
+  .detail h4{ margin:0 0 6px; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); font-weight:600; }
+  .names{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .names td{ padding:4px 6px; border-bottom:1px solid var(--line); }
+  .names tr.sel td{ background:color-mix(in srgb, var(--amber) 12%, transparent); }
+  .names td:first-child{ color:var(--text-dim); white-space:nowrap; }
+  .lines{ margin:0; padding:0; list-style:none; }
+  .lines li{ display:flex; align-items:center; gap:8px; padding:3px 0; }
+  .lines li code{ flex:1; }
+  .note{ grid-column:1 / -1; font-size:12.5px; line-height:1.55; padding:9px 12px; border-left:3px solid var(--teal); background:var(--bg); border-radius:0 8px 8px 0; }
+  .note b{ color:var(--text); }
+  .tags{ display:flex; flex-wrap:wrap; gap:5px; }
+  .tag{ font-family:var(--mono); font-size:12px; padding:1px 7px; border:1px solid var(--line); border-radius:6px; color:var(--teal); }
+
+  .empty{ padding:18px; color:var(--text-dim); text-align:center; border:1px dashed var(--line); border-radius:10px; }
+
+  .ops-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+  table.ops{ width:100%; border-collapse:collapse; min-width:900px; }
+  table.ops th, table.ops td{ border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; font-size:12.5px; }
+  table.ops th{ background:var(--bg-panel); font-family:var(--mono); font-size:11.5px; color:var(--text-dim); font-weight:600; }
+  table.ops th.sel{ color:var(--amber); }
+  table.ops td.sel{ background:color-mix(in srgb, var(--amber) 9%, transparent); }
+  table.ops td:first-child{ font-weight:600; min-width:170px; }
+  table.ops code{ cursor:pointer; }
+  table.ops code:hover{ text-decoration:underline dotted; }
+  table.ops code.ok{ color:var(--green); }
+  .cell-note{ display:block; font-size:11.5px; color:var(--text-dim); margin-top:3px; }
+  .distros{ font-size:11px; color:var(--text-dim); font-weight:400; display:block; font-family:var(--sans); }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.6; color:var(--text-dim); }
+  .doc-body b{ color:var(--text); }
+  .doc-body code{ font-family:var(--mono); color:var(--teal); }
+</style>
+
+<h2>📦 Paquets Linux — infos et commandes</h2>
+<p class="sub">Choisissez votre distribution : les noms de paquets, les commandes d'installation et de démarrage des services s'adaptent.
+Tapez le nom d'une commande (<code class="c">dig</code>, <code class="c">ifconfig</code>, <code class="c">nc</code>…) pour trouver le paquet qui la fournit.</p>
+
+<div class="bar">
+  <span class="lbl" id="lbl-distro">Distribution</span>
+  <div class="seg" id="distro" role="group" aria-labelledby="lbl-distro"></div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button type="button" class="tab" role="tab" id="tab-cat" aria-selected="true" aria-controls="panel-cat">📚 Catalogue des paquets</button>
+  <button type="button" class="tab" role="tab" id="tab-ops" aria-selected="false" aria-controls="panel-ops">🧰 Commandes des gestionnaires</button>
+</div>
+
+<div id="panel-cat" role="tabpanel" aria-labelledby="tab-cat">
+  <div class="search">
+    <label for="q" class="sr">Rechercher un paquet ou une commande</label>
+    <input id="q" type="search" placeholder="Paquet, commande ou usage (ex. « nginx », « dig », « pare-feu », « 3306 »)…" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="chips" id="cats" role="group" aria-label="Catégorie"></div>
+  <div class="count" id="count" aria-live="polite"></div>
+  <div id="list"></div>
+</div>
+
+<div id="panel-ops" role="tabpanel" aria-labelledby="tab-ops" hidden>
+  <div class="ops-wrap"><table class="ops" id="ops"></table></div>
+  <p class="sub" style="margin-top:10px">Cliquez sur une commande pour la copier. La colonne de la distribution choisie est surlignée.</p>
+</div>
+
+<details class="doc">
+  <summary>📖 Comprendre les paquets</summary>
+  <div class="doc-body">
+    <p><b>Un paquet</b> est une archive qui contient un logiciel, ses fichiers de configuration et la liste de ses
+    dépendances. Chaque famille de distributions a son format : <code>.deb</code> (Debian, Ubuntu, Mint),
+    <code>.rpm</code> (Fedora, RHEL, Rocky, Alma, openSUSE), <code>.pkg.tar.zst</code> (Arch, Manjaro),
+    <code>.apk</code> (Alpine).</p>
+    <p><b>Deux niveaux d'outils :</b> le bas niveau installe un fichier sans gérer les dépendances
+    (<code>dpkg</code>, <code>rpm</code>) ; le haut niveau télécharge depuis les dépôts et résout les dépendances
+    (<code>apt</code>, <code>dnf</code>, <code>pacman</code>, <code>zypper</code>, <code>apk</code>). Utilisez le haut niveau au quotidien.</p>
+    <p><b>Les noms changent selon la distribution</b> : le serveur Apache s'appelle <code>apache2</code> sous Debian
+    mais <code>httpd</code> sous Fedora/RHEL, et son service aussi. Le catalogue donne les deux.</p>
+    <p><b>Services :</b> Debian, Ubuntu, Fedora, RHEL et Arch utilisent <b>systemd</b> (<code>systemctl</code>) ; Alpine
+    utilise <b>OpenRC</b> (<code>rc-service</code>, <code>rc-update</code>). Sous Debian/Ubuntu, un service installé démarre
+    en général tout seul ; ailleurs, il faut l'activer.</p>
+    <p><b>EPEL :</b> sous RHEL, Rocky et Alma, certains paquets (htop, fail2ban, certbot…) viennent du dépôt
+    communautaire EPEL : <code>dnf install epel-release</code> d'abord. Fedora les a directement.</p>
+    <p>Les noms indiqués correspondent aux versions récentes de chaque distribution ; vérifiez en cas de doute avec la
+    commande de recherche du gestionnaire (onglet « Commandes des gestionnaires »).</p>
+  </div>
+</details>
+
+<script>
+const DISTROS = [
+  { id: 'deb', label: 'Debian / Ubuntu', pm: 'apt', install: (p) => 'sudo apt install ' + p },
+  { id: 'rpm', label: 'Fedora / RHEL', pm: 'dnf', install: (p) => 'sudo dnf install ' + p },
+  { id: 'arch', label: 'Arch', pm: 'pacman', install: (p) => 'sudo pacman -S ' + p },
+  { id: 'apk', label: 'Alpine', pm: 'apk', install: (p) => 'apk add ' + p },
+];
+const CATS = {
+  web: '🌐 Web & proxy', db: '🗄️ Bases de données', infra: '🏢 Services réseau', net: '📡 Diagnostic réseau',
+  sec: '🛡️ Sécurité', sys: '⚙️ Système', disk: '💽 Disques', dev: '🧑‍💻 Dév. & automatisation', virt: '📦 Conteneurs & VM',
+};
+const EPEL = 'Sous <b>RHEL / Rocky / Alma</b> : dans le dépôt EPEL (<code>dnf install epel-release</code> d\'abord). Fedora l\'a directement.';
+
+/* Champs : n nom affiché · c catégorie · d description · p noms {deb,rpm,arch,apk} (null = pas de paquet dédié)
+ * b commandes fournies · s service (texte ou objet par distro) · port · f fichiers de config · u exemples · note */
+const PKGS = [
+  // ---------------- Web & proxy
+  { n: 'Nginx', c: 'web', d: 'Serveur web et reverse proxy léger et rapide.', p: { deb: 'nginx', rpm: 'nginx', arch: 'nginx', apk: 'nginx' }, b: ['nginx'], s: 'nginx', port: '80/tcp, 443/tcp',
+    f: ['/etc/nginx/nginx.conf', '/etc/nginx/sites-available/ + sites-enabled/ (Debian/Ubuntu)', '/etc/nginx/conf.d/ (Fedora/RHEL)'], u: ['nginx -t', 'systemctl reload nginx'],
+    note: '<b>nginx -t</b> vérifie la configuration avant de recharger : à faire systématiquement.' },
+  { n: 'Apache HTTP Server', c: 'web', d: 'Serveur web historique, modulaire (.htaccess, modules PHP…).', p: { deb: 'apache2', rpm: 'httpd', arch: 'apache', apk: 'apache2' }, b: ['apachectl'], s: { deb: 'apache2', rpm: 'httpd', arch: 'httpd', apk: 'apache2' }, port: '80/tcp, 443/tcp',
+    f: ['/etc/apache2/apache2.conf + sites-available/ (Debian/Ubuntu)', '/etc/httpd/conf/httpd.conf + conf.d/ (Fedora/RHEL, Arch)', '/etc/apache2/httpd.conf (Alpine)'], u: ['apachectl configtest', 'a2ensite <site> && systemctl reload apache2', 'a2enmod <rewrite>'],
+    note: 'Même logiciel, <b>noms différents</b> : <b>apache2</b> sous Debian/Ubuntu, <b>httpd</b> sous Fedora/RHEL (paquet et service). <b>a2ensite / a2enmod</b> n\'existent que sous Debian/Ubuntu.' },
+  { n: 'HAProxy', c: 'web', d: 'Répartiteur de charge et proxy TCP/HTTP haute disponibilité.', p: { deb: 'haproxy', rpm: 'haproxy', arch: 'haproxy', apk: 'haproxy' }, b: ['haproxy'], s: 'haproxy', port: 'selon configuration',
+    f: ['/etc/haproxy/haproxy.cfg'], u: ['haproxy -c -f /etc/haproxy/haproxy.cfg'] },
+  { n: 'Squid', c: 'web', d: 'Proxy web avec cache et filtrage (ACL).', p: { deb: 'squid', rpm: 'squid', arch: 'squid', apk: 'squid' }, b: ['squid'], s: 'squid', port: '3128/tcp',
+    f: ['/etc/squid/squid.conf'], u: ['squid -k parse', 'squid -k reconfigure'] },
+  { n: 'Certbot', c: 'web', d: 'Client Let\'s Encrypt : obtient et renouvelle des certificats TLS gratuits.', p: { deb: 'certbot', rpm: 'certbot', arch: 'certbot', apk: 'certbot' }, b: ['certbot'],
+    u: ['certbot --nginx -d <domaine>', 'certbot renew --dry-run', 'certbot certificates'],
+    note: 'Pour la configuration automatique de Nginx/Apache, ajoutez le greffon : <b>python3-certbot-nginx</b> (Debian/Ubuntu, Fedora) ou <b>certbot-nginx</b> (Arch). ' + EPEL },
+  // ---------------- Bases de données
+  { n: 'MariaDB', c: 'db', d: 'Serveur de bases de données SQL, compatible MySQL.', p: { deb: 'mariadb-server', rpm: 'mariadb-server', arch: 'mariadb', apk: 'mariadb mariadb-client' }, b: ['mariadb', 'mariadb-dump', 'mariadb-secure-installation'], s: 'mariadb', port: '3306/tcp',
+    f: ['/etc/mysql/mariadb.conf.d/ (Debian/Ubuntu)', '/etc/my.cnf.d/ (Fedora/RHEL, Arch, Alpine)'], u: ['mariadb-secure-installation', 'mariadb -u root -p', 'mariadb-dump <base> > <sauvegarde.sql>'],
+    note: 'Initialisation à faire avant le premier démarrage sous <b>Arch</b> : <code>mariadb-install-db --user=mysql --basedir=/usr --datadir=/var/lib/mysql</code> ; sous <b>Alpine</b> : <code>/etc/init.d/mariadb setup</code>. Les anciennes commandes <b>mysql</b> / <b>mysqldump</b> restent souvent disponibles.' },
+  { n: 'PostgreSQL', c: 'db', d: 'Serveur de bases de données SQL avancé.', p: { deb: 'postgresql', rpm: 'postgresql-server', arch: 'postgresql', apk: 'postgresql17' }, b: ['psql', 'pg_dump', 'createdb'], s: 'postgresql', port: '5432/tcp',
+    f: ['/etc/postgresql/<version>/main/ (Debian/Ubuntu)', '/var/lib/pgsql/data/ (Fedora/RHEL)', '/var/lib/postgres/data/ (Arch)', 'postgresql.conf et pg_hba.conf (accès)'], u: ['sudo -u postgres psql', 'pg_dump <base> > <sauvegarde.sql>'],
+    note: 'Initialiser le cluster avant le premier démarrage sous <b>Fedora/RHEL</b> : <code>postgresql-setup --initdb</code> ; sous <b>Arch</b> : <code>sudo -iu postgres initdb -D /var/lib/postgres/data</code>. Sous <b>Alpine</b>, le numéro de version fait partie du nom (postgresql16, postgresql17…).' },
+  { n: 'Redis / Valkey', c: 'db', d: 'Base clé-valeur en mémoire (cache, sessions, files d\'attente).', p: { deb: 'redis-server', rpm: 'valkey', arch: 'valkey', apk: 'valkey' }, b: ['redis-cli', 'valkey-cli'], s: { deb: 'redis-server', rpm: 'valkey', arch: 'valkey', apk: 'valkey' }, port: '6379/tcp',
+    f: ['/etc/redis/redis.conf (Debian/Ubuntu)', '/etc/valkey/valkey.conf'], u: ['redis-cli ping', 'valkey-cli ping'],
+    note: 'Redis a changé de licence en 2024 : plusieurs distributions l\'ont remplacé par <b>Valkey</b>, son fork libre compatible (mêmes commandes, même port). Sous RHEL 9, le paquet s\'appelle encore <b>redis</b>.' },
+  { n: 'SQLite', c: 'db', d: 'Base SQL dans un simple fichier, sans serveur.', p: { deb: 'sqlite3', rpm: 'sqlite', arch: 'sqlite', apk: 'sqlite' }, b: ['sqlite3'], u: ['sqlite3 <base.db>', '.tables   (dans sqlite3)'] },
+  // ---------------- Services réseau
+  { n: 'OpenSSH (serveur)', c: 'infra', d: 'Accès distant sécurisé en ligne de commande, SFTP.', p: { deb: 'openssh-server', rpm: 'openssh-server', arch: 'openssh', apk: 'openssh' }, b: ['sshd'], s: { deb: 'ssh', rpm: 'sshd', arch: 'sshd', apk: 'sshd' }, port: '22/tcp',
+    f: ['/etc/ssh/sshd_config', '/etc/ssh/sshd_config.d/', '~/.ssh/authorized_keys'], u: ['sshd -t', 'systemctl reload ssh'],
+    note: 'Le service s\'appelle <b>ssh</b> sous Debian/Ubuntu et <b>sshd</b> ailleurs. Testez toujours avec <b>sshd -t</b> et gardez une session ouverte avant de recharger, pour ne pas vous enfermer dehors.' },
+  { n: 'BIND 9', c: 'infra', d: 'Serveur DNS de référence (zones, récursion, DNSSEC).', p: { deb: 'bind9', rpm: 'bind', arch: 'bind', apk: 'bind' }, b: ['named', 'rndc', 'named-checkconf', 'named-checkzone'], s: 'named', port: '53/udp, 53/tcp',
+    f: ['/etc/bind/named.conf + named.conf.local / named.conf.options (Debian/Ubuntu, Alpine)', '/etc/named.conf (Fedora/RHEL, Arch)'], u: ['named-checkconf', 'named-checkzone <exemple.local> <fichier-de-zone>', 'rndc reload'] },
+  { n: 'dnsmasq', c: 'infra', d: 'DNS cache + DHCP + TFTP léger, idéal pour un petit réseau ou un labo.', p: { deb: 'dnsmasq', rpm: 'dnsmasq', arch: 'dnsmasq', apk: 'dnsmasq' }, b: ['dnsmasq'], s: 'dnsmasq', port: '53/udp, 67/udp',
+    f: ['/etc/dnsmasq.conf', '/etc/dnsmasq.d/'], u: ['dnsmasq --test'] },
+  { n: 'Kea DHCP', c: 'infra', d: 'Serveur DHCP de l\'ISC, successeur de isc-dhcp-server (abandonné en 2022).', p: { deb: 'kea-dhcp4-server', rpm: 'kea', arch: 'kea', apk: 'kea' }, b: ['kea-dhcp4'], s: { deb: 'kea-dhcp4-server', rpm: 'kea-dhcp4', arch: 'kea-dhcp4', apk: 'kea-dhcp4' }, port: '67/udp',
+    f: ['/etc/kea/kea-dhcp4.conf (JSON)'], u: ['kea-dhcp4 -t /etc/kea/kea-dhcp4.conf'] },
+  { n: 'Samba', c: 'infra', d: 'Partage de fichiers et d\'imprimantes avec Windows (SMB/CIFS).', p: { deb: 'samba', rpm: 'samba', arch: 'samba', apk: 'samba' }, b: ['smbd', 'testparm', 'smbpasswd'], s: { deb: 'smbd', rpm: 'smb', arch: 'smb', apk: 'samba' }, port: '445/tcp (139/tcp)',
+    f: ['/etc/samba/smb.conf'], u: ['testparm', 'smbpasswd -a <utilisateur>', 'smbclient -L //<serveur> -U <utilisateur>'],
+    note: 'Le client <b>smbclient</b> est dans un paquet séparé : <b>smbclient</b> (Debian/Ubuntu, Arch) ou <b>samba-client</b> (Fedora/RHEL, Alpine).' },
+  { n: 'Serveur NFS', c: 'infra', d: 'Partage de dossiers entre machines Linux/Unix.', p: { deb: 'nfs-kernel-server', rpm: 'nfs-utils', arch: 'nfs-utils', apk: 'nfs-utils' }, b: ['exportfs', 'showmount'], s: { deb: 'nfs-server', rpm: 'nfs-server', arch: 'nfs-server', apk: 'nfs' }, port: '2049/tcp',
+    f: ['/etc/exports'], u: ['exportfs -ra', 'showmount -e <serveur>', 'mount -t nfs <serveur>:/<partage> /mnt'],
+    note: 'Côté client Debian/Ubuntu, installez <b>nfs-common</b> pour monter un partage.' },
+  { n: 'vsftpd', c: 'infra', d: 'Serveur FTP sécurisé et léger.', p: { deb: 'vsftpd', rpm: 'vsftpd', arch: 'vsftpd', apk: 'vsftpd' }, b: ['vsftpd'], s: 'vsftpd', port: '21/tcp',
+    f: ['/etc/vsftpd.conf (Debian/Ubuntu, Arch)', '/etc/vsftpd/vsftpd.conf (Fedora/RHEL, Alpine)'],
+    note: 'FTP transmet les identifiants en clair : préférez SFTP (fourni par OpenSSH) ou activez FTPS (ssl_enable=YES).' },
+  { n: 'Postfix', c: 'infra', d: 'Serveur de messagerie (MTA) : envoi et réception SMTP.', p: { deb: 'postfix', rpm: 'postfix', arch: 'postfix', apk: 'postfix' }, b: ['postfix', 'postconf', 'mailq'], s: 'postfix', port: '25/tcp, 587/tcp',
+    f: ['/etc/postfix/main.cf', '/etc/postfix/master.cf'], u: ['postfix check', 'postconf -n', 'mailq'] },
+  { n: 'Dovecot', c: 'infra', d: 'Serveur IMAP/POP3 : consultation des boîtes mail.', p: { deb: 'dovecot-imapd', rpm: 'dovecot', arch: 'dovecot', apk: 'dovecot' }, b: ['doveconf', 'doveadm'], s: 'dovecot', port: '143/tcp, 993/tcp',
+    f: ['/etc/dovecot/dovecot.conf', '/etc/dovecot/conf.d/'], u: ['doveconf -n'] },
+  { n: 'Chrony', c: 'infra', d: 'Synchronisation de l\'heure (client et serveur NTP).', p: { deb: 'chrony', rpm: 'chrony', arch: 'chrony', apk: 'chrony' }, b: ['chronyc'], s: { deb: 'chrony', rpm: 'chronyd', arch: 'chronyd', apk: 'chronyd' }, port: '123/udp',
+    f: ['/etc/chrony/chrony.conf (Debian/Ubuntu, Alpine)', '/etc/chrony.conf (Fedora/RHEL, Arch)'], u: ['chronyc tracking', 'chronyc sources -v'] },
+  { n: 'CUPS', c: 'infra', d: 'Système d\'impression (files d\'attente, pilotes, interface web).', p: { deb: 'cups', rpm: 'cups', arch: 'cups', apk: 'cups' }, b: ['lpstat', 'lp', 'lpadmin'], s: { deb: 'cups', rpm: 'cups', arch: 'cups', apk: 'cupsd' }, port: '631/tcp',
+    f: ['/etc/cups/cupsd.conf'], u: ['lpstat -p -d', 'lp -d <imprimante> <fichier>'], note: 'Interface d\'administration : http://localhost:631' },
+  { n: 'OpenLDAP', c: 'infra', d: 'Annuaire LDAP (comptes, groupes, authentification centralisée).', p: { deb: 'slapd ldap-utils', rpm: 'openldap-servers openldap-clients', arch: 'openldap', apk: 'openldap openldap-clients' }, b: ['slapd', 'ldapsearch', 'ldapadd'], s: 'slapd', port: '389/tcp, 636/tcp',
+    f: ['/etc/ldap/ (Debian/Ubuntu)', '/etc/openldap/'], u: ['ldapsearch -x -H ldap://<serveur> -b "dc=<exemple>,dc=<local>"'],
+    note: 'RHEL 9 ne fournit plus le serveur OpenLDAP (seulement les clients) : Red Hat oriente vers <b>389 Directory Server</b>. Fedora le fournit toujours.' },
+  { n: 'Net-SNMP', c: 'infra', d: 'Agent et outils SNMP pour la supervision (Zabbix, Centreon, LibreNMS…).', p: { deb: 'snmpd snmp', rpm: 'net-snmp net-snmp-utils', arch: 'net-snmp', apk: 'net-snmp net-snmp-tools' }, b: ['snmpd', 'snmpwalk', 'snmpget'], s: 'snmpd', port: '161/udp',
+    f: ['/etc/snmp/snmpd.conf'], u: ['snmpwalk -v2c -c <communaute> <hote>'] },
+  { n: 'rsyslog', c: 'infra', d: 'Collecte et centralisation des journaux (syslog).', p: { deb: 'rsyslog', rpm: 'rsyslog', arch: 'rsyslog', apk: 'rsyslog' }, b: ['rsyslogd'], s: 'rsyslog', port: '514/udp ou tcp (réception)',
+    f: ['/etc/rsyslog.conf', '/etc/rsyslog.d/'], u: ['rsyslogd -N1', 'logger "<message de test>"'] },
+  { n: 'Cron', c: 'sys', d: 'Exécution de tâches planifiées.', p: { deb: 'cron', rpm: 'cronie', arch: 'cronie', apk: null }, b: ['crontab'], s: { deb: 'cron', rpm: 'crond', arch: 'cronie', apk: 'crond' },
+    f: ['crontab -e (par utilisateur)', '/etc/crontab', '/etc/cron.d/'], u: ['crontab -l', 'crontab -e'],
+    note: 'Format : <b>minute heure jour-du-mois mois jour-de-la-semaine commande</b>, ex. <code>30 2 * * 1 /usr/local/bin/sauvegarde.sh</code> = chaque lundi à 2 h 30. Sous <b>Alpine</b>, crond est fourni par BusyBox.' },
+  { n: 'logrotate', c: 'sys', d: 'Rotation, compression et purge automatiques des fichiers de logs.', p: { deb: 'logrotate', rpm: 'logrotate', arch: 'logrotate', apk: 'logrotate' }, b: ['logrotate'],
+    f: ['/etc/logrotate.conf', '/etc/logrotate.d/'], u: ['logrotate -d /etc/logrotate.conf'], note: '<b>-d</b> simule sans rien modifier : pratique pour vérifier une règle.' },
+  // ---------------- Diagnostic réseau
+  { n: 'iproute2', c: 'net', d: 'Outils réseau modernes : adresses, routes, sockets.', p: { deb: 'iproute2', rpm: 'iproute', arch: 'iproute2', apk: 'iproute2' }, b: ['ip', 'ss', 'bridge', 'tc'], u: ['ip a', 'ip r', 'ss -tulpn'],
+    note: 'Remplace net-tools (ifconfig, netstat, route). Sous Alpine, BusyBox fournit un <b>ip</b> simplifié ; ce paquet donne la version complète.' },
+  { n: 'net-tools', c: 'net', d: 'Anciens outils réseau, encore cités dans de nombreux tutoriels.', p: { deb: 'net-tools', rpm: 'net-tools', arch: 'net-tools', apk: 'net-tools' }, b: ['ifconfig', 'netstat', 'route', 'arp'], u: ['ifconfig', 'netstat -tulpn'],
+    note: 'Obsolète : équivalents modernes <b>ip a</b> (ifconfig), <b>ss</b> (netstat), <b>ip r</b> (route), <b>ip neigh</b> (arp).' },
+  { n: 'iputils (ping)', c: 'net', d: 'ping et tracepath.', p: { deb: 'iputils-ping', rpm: 'iputils', arch: 'iputils', apk: 'iputils' }, b: ['ping', 'tracepath'], u: ['ping -c 4 <hote>', 'tracepath <hote>'], note: 'Souvent absent des images Docker minimales Debian/Ubuntu.' },
+  { n: 'traceroute', c: 'net', d: 'Affiche les routeurs traversés jusqu\'à une destination.', p: { deb: 'traceroute', rpm: 'traceroute', arch: 'traceroute', apk: null }, b: ['traceroute'], u: ['traceroute <hote>', 'traceroute -T -p 443 <hote>'], note: 'Sous Alpine, BusyBox fournit traceroute.' },
+  { n: 'mtr', c: 'net', d: 'Traceroute et ping combinés, en continu, avec pertes par saut.', p: { deb: 'mtr-tiny', rpm: 'mtr', arch: 'mtr', apk: 'mtr' }, b: ['mtr'], u: ['mtr <hote>', 'mtr -rw -c 50 <hote>'], note: 'Sous Debian/Ubuntu, <b>mtr-tiny</b> est la version sans interface graphique (paquet <b>mtr</b> pour la version GTK).' },
+  { n: 'Outils DNS (dig, nslookup, host)', c: 'net', d: 'Interroger des serveurs DNS.', p: { deb: 'bind9-dnsutils', rpm: 'bind-utils', arch: 'bind', apk: 'bind-tools' }, b: ['dig', 'nslookup', 'host'], u: ['dig <domaine>', 'dig +short MX <domaine>', 'dig @<serveur> <domaine>'],
+    note: 'Sous Debian/Ubuntu, l\'ancien nom <b>dnsutils</b> fonctionne encore.' },
+  { n: 'curl', c: 'net', d: 'Requêtes HTTP(S), FTP… en ligne de commande ; tests d\'API.', p: { deb: 'curl', rpm: 'curl', arch: 'curl', apk: 'curl' }, b: ['curl'], u: ['curl -I <https://site>', 'curl -o <fichier> <url>', 'curl -v <https://site>'] },
+  { n: 'Wget', c: 'net', d: 'Téléchargement de fichiers, y compris récursif.', p: { deb: 'wget', rpm: 'wget', arch: 'wget', apk: 'wget' }, b: ['wget'], u: ['wget <url>', 'wget -c <url>'], note: '<b>-c</b> reprend un téléchargement interrompu.' },
+  { n: 'Nmap', c: 'net', d: 'Scanner de réseau : hôtes actifs, ports ouverts, services.', p: { deb: 'nmap', rpm: 'nmap', arch: 'nmap', apk: 'nmap' }, b: ['nmap'], u: ['nmap -sn <192.168.1.0/24>', 'nmap -sV <hote>'],
+    note: 'Ne scannez que des réseaux et machines dont vous êtes responsable ou pour lesquels vous avez une autorisation écrite.' },
+  { n: 'tcpdump', c: 'net', d: 'Capture de trafic réseau en ligne de commande.', p: { deb: 'tcpdump', rpm: 'tcpdump', arch: 'tcpdump', apk: 'tcpdump' }, b: ['tcpdump'], u: ['tcpdump -i <eth0> -n port 53', 'tcpdump -i <eth0> -w <capture.pcap>'], note: 'Le fichier .pcap s\'ouvre ensuite dans Wireshark.' },
+  { n: 'Wireshark (tshark)', c: 'net', d: 'Analyseur de protocoles ; tshark est sa version en ligne de commande.', p: { deb: 'tshark', rpm: 'wireshark-cli', arch: 'wireshark-cli', apk: 'tshark' }, b: ['tshark', 'dumpcap'], u: ['tshark -i <eth0> -f "port 80"', 'tshark -r <capture.pcap>'],
+    note: 'Interface graphique : paquet <b>wireshark</b> (Debian/Ubuntu, Fedora, Alpine) ou <b>wireshark-qt</b> (Arch). Ajoutez votre compte au groupe <b>wireshark</b> pour capturer sans root.' },
+  { n: 'Netcat', c: 'net', d: 'Couteau suisse TCP/UDP : tester un port, transférer, écouter.', p: { deb: 'netcat-openbsd', rpm: 'nmap-ncat', arch: 'openbsd-netcat', apk: 'netcat-openbsd' }, b: ['nc', 'ncat'], u: ['nc -zv <hote> <port>', 'nc -l <4444>'] },
+  { n: 'iperf3', c: 'net', d: 'Mesure du débit réel entre deux machines.', p: { deb: 'iperf3', rpm: 'iperf3', arch: 'iperf3', apk: 'iperf3' }, b: ['iperf3'], port: '5201/tcp', u: ['iperf3 -s', 'iperf3 -c <serveur>'], note: 'Lancez <b>-s</b> (serveur) d\'un côté et <b>-c</b> (client) de l\'autre.' },
+  { n: 'ethtool', c: 'net', d: 'Vitesse, duplex et état du lien d\'une carte réseau.', p: { deb: 'ethtool', rpm: 'ethtool', arch: 'ethtool', apk: 'ethtool' }, b: ['ethtool'], u: ['ethtool <eth0>', 'ethtool -S <eth0>'] },
+  { n: 'whois', c: 'net', d: 'Propriétaire d\'un nom de domaine ou d\'une plage d\'adresses IP.', p: { deb: 'whois', rpm: 'whois', arch: 'whois', apk: 'whois' }, b: ['whois'], u: ['whois <domaine>', 'whois <adresse-ip>'] },
+  { n: 'NetworkManager', c: 'net', d: 'Gestion des connexions réseau (filaire, Wi-Fi, VPN).', p: { deb: 'network-manager', rpm: 'NetworkManager', arch: 'networkmanager', apk: 'networkmanager' }, b: ['nmcli', 'nmtui'], s: { deb: 'NetworkManager', rpm: 'NetworkManager', arch: 'NetworkManager', apk: 'networkmanager' },
+    u: ['nmcli device status', 'nmtui'], note: '<b>nmtui</b> offre une interface texte simple pour fixer une IP.' },
+  { n: 'WireGuard', c: 'net', d: 'VPN moderne, simple et rapide.', p: { deb: 'wireguard-tools', rpm: 'wireguard-tools', arch: 'wireguard-tools', apk: 'wireguard-tools' }, b: ['wg', 'wg-quick'], s: 'wg-quick@wg0', port: '51820/udp',
+    f: ['/etc/wireguard/wg0.conf'], u: ['wg genkey | tee <privee.key> | wg pubkey > <publique.key>', 'wg show'] },
+  { n: 'OpenVPN', c: 'net', d: 'VPN SSL/TLS très répandu.', p: { deb: 'openvpn', rpm: 'openvpn', arch: 'openvpn', apk: 'openvpn' }, b: ['openvpn'], s: 'openvpn-server@<nom>', port: '1194/udp',
+    f: ['/etc/openvpn/server/<nom>.conf', '/etc/openvpn/client/'], u: ['openvpn --config <client.ovpn>'] },
+  { n: 'OpenSSH (client)', c: 'net', d: 'ssh, scp, sftp et gestion des clés.', p: { deb: 'openssh-client', rpm: 'openssh-clients', arch: 'openssh', apk: 'openssh-client' }, b: ['ssh', 'scp', 'sftp', 'ssh-keygen'], u: ['ssh <utilisateur>@<hote>', 'ssh-keygen -t ed25519'] },
+  { n: 'rsync', c: 'net', d: 'Copie et synchronisation incrémentale, locale ou via SSH.', p: { deb: 'rsync', rpm: 'rsync', arch: 'rsync', apk: 'rsync' }, b: ['rsync'], u: ['rsync -avz <source>/ <utilisateur>@<hote>:<destination>/', 'rsync -avn --delete <source>/ <destination>/'], note: '<b>-n</b> simule : vérifiez toujours avant un <b>--delete</b>.' },
+  // ---------------- Sécurité
+  { n: 'UFW', c: 'sec', d: 'Pare-feu simplifié (interface vers nftables/iptables).', p: { deb: 'ufw', rpm: 'ufw', arch: 'ufw', apk: 'ufw' }, b: ['ufw'], s: 'ufw', u: ['ufw allow 22/tcp', 'ufw enable', 'ufw status numbered'],
+    note: 'Autorisez SSH <b>avant</b> <code>ufw enable</code> sur une machine distante. N\'utilisez pas UFW et firewalld en même temps. ' + EPEL },
+  { n: 'firewalld', c: 'sec', d: 'Pare-feu par zones, standard sur Fedora/RHEL.', p: { deb: 'firewalld', rpm: 'firewalld', arch: 'firewalld', apk: null }, b: ['firewall-cmd'], s: 'firewalld', u: ['firewall-cmd --list-all', 'firewall-cmd --permanent --add-service=<http>', 'firewall-cmd --reload'],
+    note: 'Sans <b>--permanent</b>, la règle disparaît au rechargement. Sous Alpine, utilisez nftables ou awall.' },
+  { n: 'nftables', c: 'sec', d: 'Filtrage réseau du noyau, successeur d\'iptables.', p: { deb: 'nftables', rpm: 'nftables', arch: 'nftables', apk: 'nftables' }, b: ['nft'], s: 'nftables',
+    f: ['/etc/nftables.conf (Debian/Ubuntu, Arch)', '/etc/sysconfig/nftables.conf (Fedora/RHEL)', '/etc/nftables.nft (Alpine)'], u: ['nft list ruleset'] },
+  { n: 'iptables', c: 'sec', d: 'Filtrage réseau historique, encore très présent dans la documentation.', p: { deb: 'iptables', rpm: 'iptables', arch: 'iptables', apk: 'iptables' }, b: ['iptables', 'iptables-save'], u: ['iptables -L -n -v', 'iptables-save > <regles.v4>'],
+    note: 'Sur les distributions récentes, iptables est souvent une interface vers nftables (iptables-nft).' },
+  { n: 'Fail2ban', c: 'sec', d: 'Bannit les IP après trop d\'échecs d\'authentification (SSH, web…).', p: { deb: 'fail2ban', rpm: 'fail2ban', arch: 'fail2ban', apk: 'fail2ban' }, b: ['fail2ban-client'], s: 'fail2ban',
+    f: ['/etc/fail2ban/jail.local (vos réglages, ne modifiez pas jail.conf)'], u: ['fail2ban-client status sshd', 'fail2ban-client set sshd unbanip <ip>'], note: EPEL },
+  { n: 'ClamAV', c: 'sec', d: 'Antivirus libre (serveurs de fichiers et de messagerie).', p: { deb: 'clamav', rpm: 'clamav clamav-update', arch: 'clamav', apk: 'clamav' }, b: ['clamscan', 'freshclam'], u: ['freshclam', 'clamscan -r -i <dossier>'], note: 'Mettez à jour les signatures (freshclam) avant le premier scan. ' + EPEL },
+  { n: 'Lynis', c: 'sec', d: 'Audit de sécurité et de durcissement du système.', p: { deb: 'lynis', rpm: 'lynis', arch: 'lynis', apk: 'lynis' }, b: ['lynis'], u: ['lynis audit system'], note: 'Le rapport se termine par un indice de durcissement et des suggestions. ' + EPEL },
+  { n: 'auditd', c: 'sec', d: 'Journal d\'audit du noyau (accès aux fichiers, commandes sensibles).', p: { deb: 'auditd', rpm: 'audit', arch: 'audit', apk: 'audit' }, b: ['auditctl', 'ausearch', 'aureport'], s: 'auditd',
+    f: ['/etc/audit/auditd.conf', '/etc/audit/rules.d/'], u: ['auditctl -l', 'ausearch -k <cle> -i'] },
+  { n: 'sudo', c: 'sec', d: 'Exécuter des commandes avec les droits d\'un autre compte (root).', p: { deb: 'sudo', rpm: 'sudo', arch: 'sudo', apk: 'sudo' }, b: ['sudo', 'visudo'], f: ['/etc/sudoers (via visudo)', '/etc/sudoers.d/'], u: ['visudo', 'sudo -l'],
+    note: 'Alpine utilise souvent <b>doas</b> à la place. Modifiez toujours les règles avec <b>visudo</b>, qui vérifie la syntaxe.' },
+  { n: 'GnuPG', c: 'sec', d: 'Chiffrement et signature (OpenPGP) de fichiers et mails.', p: { deb: 'gnupg', rpm: 'gnupg2', arch: 'gnupg', apk: 'gnupg' }, b: ['gpg'], u: ['gpg --full-generate-key', 'gpg --verify <fichier.sig> <fichier>'] },
+  { n: 'OpenSSL', c: 'sec', d: 'Boîte à outils TLS : certificats, clés, tests de connexion.', p: { deb: 'openssl', rpm: 'openssl', arch: 'openssl', apk: 'openssl' }, b: ['openssl'],
+    u: ['openssl x509 -in <cert.pem> -noout -text', 'openssl s_client -connect <hote>:443', 'openssl req -x509 -newkey rsa:4096 -nodes -keyout <cle.pem> -out <cert.pem> -days 365'], note: 'La dernière commande crée un certificat auto-signé, pratique en labo.' },
+  // ---------------- Système
+  { n: 'htop', c: 'sys', d: 'Moniteur de processus interactif et lisible.', p: { deb: 'htop', rpm: 'htop', arch: 'htop', apk: 'htop' }, b: ['htop'], u: ['htop'], note: EPEL },
+  { n: 'btop', c: 'sys', d: 'Moniteur système complet : CPU, mémoire, disques, réseau.', p: { deb: 'btop', rpm: 'btop', arch: 'btop', apk: 'btop' }, b: ['btop'], u: ['btop'], note: EPEL },
+  { n: 'tmux', c: 'sys', d: 'Multiplexeur de terminal : sessions qui survivent à la déconnexion SSH.', p: { deb: 'tmux', rpm: 'tmux', arch: 'tmux', apk: 'tmux' }, b: ['tmux'], u: ['tmux new -s <nom>', 'tmux attach -t <nom>'], note: '<b>Ctrl+B puis D</b> détache la session ; elle continue de tourner.' },
+  { n: 'sysstat', c: 'sys', d: 'Statistiques de performance : disques, CPU, historique.', p: { deb: 'sysstat', rpm: 'sysstat', arch: 'sysstat', apk: 'sysstat' }, b: ['iostat', 'sar', 'mpstat', 'pidstat'], u: ['iostat -xz 2', 'sar -u 1 5'] },
+  { n: 'lsof', c: 'sys', d: 'Fichiers et ports ouverts par chaque processus.', p: { deb: 'lsof', rpm: 'lsof', arch: 'lsof', apk: 'lsof' }, b: ['lsof'], u: ['lsof -i :<80>', 'lsof +D <dossier>'], note: 'Pratique quand un disque refuse de se démonter (« device is busy »).' },
+  { n: 'strace', c: 'sys', d: 'Trace les appels système d\'un programme (débogage).', p: { deb: 'strace', rpm: 'strace', arch: 'strace', apk: 'strace' }, b: ['strace'], u: ['strace -f -e trace=file <commande>', 'strace -p <PID>'] },
+  { n: 'ncdu', c: 'sys', d: 'Explorateur interactif de l\'espace disque.', p: { deb: 'ncdu', rpm: 'ncdu', arch: 'ncdu', apk: 'ncdu' }, b: ['ncdu'], u: ['ncdu /'], note: EPEL },
+  { n: 'tree', c: 'sys', d: 'Affiche une arborescence de dossiers.', p: { deb: 'tree', rpm: 'tree', arch: 'tree', apk: 'tree' }, b: ['tree'], u: ['tree -L 2 <dossier>'] },
+  { n: 'Vim', c: 'sys', d: 'Éditeur de texte modal, présent partout.', p: { deb: 'vim', rpm: 'vim-enhanced', arch: 'vim', apk: 'vim' }, b: ['vim'], u: ['vim <fichier>'], note: '<b>i</b> pour insérer, <b>Échap</b> puis <b>:wq</b> pour enregistrer et quitter, <b>:q!</b> pour quitter sans enregistrer.' },
+  { n: 'nano', c: 'sys', d: 'Éditeur de texte simple pour débuter.', p: { deb: 'nano', rpm: 'nano', arch: 'nano', apk: 'nano' }, b: ['nano'], u: ['nano <fichier>'], note: '<b>Ctrl+O</b> enregistrer, <b>Ctrl+X</b> quitter.' },
+  { n: 'bash-completion', c: 'sys', d: 'Complétion avancée avec Tab (options, noms de paquets, services…).', p: { deb: 'bash-completion', rpm: 'bash-completion', arch: 'bash-completion', apk: 'bash-completion' }, b: [], note: 'Prend effet dans un nouveau terminal.' },
+  { n: 'smartmontools', c: 'sys', d: 'État de santé des disques (S.M.A.R.T.).', p: { deb: 'smartmontools', rpm: 'smartmontools', arch: 'smartmontools', apk: 'smartmontools' }, b: ['smartctl', 'smartd'], s: { deb: 'smartmontools', rpm: 'smartd', arch: 'smartd', apk: 'smartd' }, u: ['smartctl -a /dev/<sda>', 'smartctl -t short /dev/<sda>'] },
+  { n: 'QEMU Guest Agent', c: 'virt', d: 'Agent pour VM sous Proxmox/KVM (arrêt propre, IP visible, sauvegardes cohérentes).', p: { deb: 'qemu-guest-agent', rpm: 'qemu-guest-agent', arch: 'qemu-guest-agent', apk: 'qemu-guest-agent' }, b: [], s: 'qemu-guest-agent', note: 'Activez aussi l\'option « QEMU Guest Agent » dans les réglages de la VM sous Proxmox.' },
+  { n: 'open-vm-tools', c: 'virt', d: 'Outils invités pour VMware (ESXi, Workstation).', p: { deb: 'open-vm-tools', rpm: 'open-vm-tools', arch: 'open-vm-tools', apk: 'open-vm-tools' }, b: ['vmware-toolbox-cmd'], s: { deb: 'open-vm-tools', rpm: 'vmtoolsd', arch: 'vmtoolsd', apk: 'open-vm-tools' } },
+  // ---------------- Disques
+  { n: 'LVM2', c: 'disk', d: 'Volumes logiques : agrandir, réduire, regrouper des disques.', p: { deb: 'lvm2', rpm: 'lvm2', arch: 'lvm2', apk: 'lvm2' }, b: ['pvcreate', 'vgcreate', 'lvcreate', 'lvextend', 'pvs', 'vgs', 'lvs'], u: ['lvs', 'lvextend -r -L +10G /dev/<vg>/<lv>'],
+    note: '<b>-r</b> agrandit aussi le système de fichiers dans la foulée.' },
+  { n: 'parted', c: 'disk', d: 'Partitionnement (MBR et GPT), y compris en script.', p: { deb: 'parted', rpm: 'parted', arch: 'parted', apk: 'parted' }, b: ['parted'], u: ['parted -l', 'parted /dev/<sdb> print'] },
+  { n: 'e2fsprogs', c: 'disk', d: 'Outils pour ext2/ext3/ext4.', p: { deb: 'e2fsprogs', rpm: 'e2fsprogs', arch: 'e2fsprogs', apk: 'e2fsprogs' }, b: ['mkfs.ext4', 'e2fsck', 'resize2fs', 'tune2fs'], u: ['mkfs.ext4 /dev/<sdb1>', 'resize2fs /dev/<sdb1>'] },
+  { n: 'xfsprogs', c: 'disk', d: 'Outils pour XFS (système de fichiers par défaut de RHEL).', p: { deb: 'xfsprogs', rpm: 'xfsprogs', arch: 'xfsprogs', apk: 'xfsprogs' }, b: ['mkfs.xfs', 'xfs_repair', 'xfs_growfs'], u: ['xfs_growfs <point-de-montage>'], note: 'Un XFS s\'agrandit mais ne peut pas être réduit.' },
+  { n: 'dosfstools', c: 'disk', d: 'Créer et vérifier des partitions FAT/FAT32 (clés USB, partition EFI).', p: { deb: 'dosfstools', rpm: 'dosfstools', arch: 'dosfstools', apk: 'dosfstools' }, b: ['mkfs.fat', 'fsck.fat'], u: ['mkfs.fat -F 32 /dev/<sdb1>'] },
+  { n: 'ntfs-3g', c: 'disk', d: 'Lecture et écriture des partitions Windows NTFS.', p: { deb: 'ntfs-3g', rpm: 'ntfs-3g', arch: 'ntfs-3g', apk: 'ntfs-3g' }, b: ['ntfsfix', 'mkfs.ntfs'], u: ['mount -t ntfs-3g /dev/<sdb1> /mnt'], note: EPEL },
+  { n: 'cifs-utils', c: 'disk', d: 'Monter un partage Windows/Samba (SMB) dans l\'arborescence Linux.', p: { deb: 'cifs-utils', rpm: 'cifs-utils', arch: 'cifs-utils', apk: 'cifs-utils' }, b: ['mount.cifs'], u: ['mount -t cifs //<serveur>/<partage> /mnt -o username=<utilisateur>'] },
+  { n: 'mdadm', c: 'disk', d: 'RAID logiciel (RAID 1, 5, 6, 10).', p: { deb: 'mdadm', rpm: 'mdadm', arch: 'mdadm', apk: 'mdadm' }, b: ['mdadm'], u: ['cat /proc/mdstat', 'mdadm --detail /dev/<md0>'] },
+  { n: 'zip / unzip', c: 'disk', d: 'Archives .zip compatibles Windows.', p: { deb: 'zip unzip', rpm: 'zip unzip', arch: 'zip unzip', apk: 'zip unzip' }, b: ['zip', 'unzip'], u: ['zip -r <archive.zip> <dossier>', 'unzip -l <archive.zip>'] },
+  // ---------------- Dév. & automatisation
+  { n: 'Git', c: 'dev', d: 'Gestion de versions.', p: { deb: 'git', rpm: 'git', arch: 'git', apk: 'git' }, b: ['git'], u: ['git clone <url>', 'git status'] },
+  { n: 'Python 3', c: 'dev', d: 'Langage de script, très utilisé en administration et automatisation.', p: { deb: 'python3 python3-pip python3-venv', rpm: 'python3 python3-pip', arch: 'python python-pip', apk: 'python3 py3-pip' }, b: ['python3', 'pip'], u: ['python3 -m venv <env>', 'source <env>/bin/activate'],
+    note: 'Installez les bibliothèques dans un environnement virtuel (venv) plutôt qu\'au niveau du système.' },
+  { n: 'Outils de compilation', c: 'dev', d: 'gcc, make et compagnie, pour compiler depuis les sources.', p: { deb: 'build-essential', rpm: 'gcc gcc-c++ make', arch: 'base-devel', apk: 'build-base' }, b: ['gcc', 'g++', 'make'], u: ['./configure && make && sudo make install'] },
+  { n: 'jq', c: 'dev', d: 'Lire, filtrer et transformer du JSON en ligne de commande.', p: { deb: 'jq', rpm: 'jq', arch: 'jq', apk: 'jq' }, b: ['jq'], u: ['curl -s <url> | jq \'.<champ>\''] },
+  { n: 'Ansible', c: 'dev', d: 'Automatisation de configuration sans agent (via SSH).', p: { deb: 'ansible', rpm: 'ansible', arch: 'ansible', apk: 'ansible' }, b: ['ansible', 'ansible-playbook'], u: ['ansible all -i <inventaire> -m ping', 'ansible-playbook -i <inventaire> <playbook.yml>'],
+    note: 'Sous RHEL, le paquet du dépôt standard est <b>ansible-core</b> (collections en plus via ansible-galaxy).' },
+  { n: 'Node.js', c: 'dev', d: 'Environnement JavaScript côté serveur, avec npm.', p: { deb: 'nodejs npm', rpm: 'nodejs', arch: 'nodejs npm', apk: 'nodejs npm' }, b: ['node', 'npm'], u: ['node --version'], note: 'Les dépôts des distributions ont souvent une version ancienne.' },
+  // ---------------- Conteneurs & VM
+  { n: 'Docker', c: 'virt', d: 'Moteur de conteneurs.', p: { deb: 'docker.io', rpm: 'moby-engine', arch: 'docker', apk: 'docker' }, b: ['docker'], s: 'docker', u: ['docker run hello-world', 'usermod -aG docker <utilisateur>'],
+    note: 'Ces paquets viennent des dépôts de chaque distribution. Pour la dernière version (et <b>docker compose</b> v2), Docker conseille son propre dépôt et le paquet <b>docker-ce</b> (indispensable sous RHEL). Le groupe <b>docker</b> donne l\'équivalent d\'un accès root.' },
+  { n: 'Podman', c: 'virt', d: 'Conteneurs sans démon, utilisables sans root ; commandes compatibles Docker.', p: { deb: 'podman', rpm: 'podman', arch: 'podman', apk: 'podman' }, b: ['podman'], u: ['podman run --rm -it <image> sh', 'podman ps -a'] },
+  { n: 'KVM / libvirt', c: 'virt', d: 'Hyperviseur intégré à Linux et sa gestion (virsh, virt-manager).', p: { deb: 'qemu-system-x86 libvirt-daemon-system', rpm: 'qemu-kvm libvirt', arch: 'qemu-full libvirt', apk: 'qemu-system-x86_64 libvirt-daemon' }, b: ['virsh', 'qemu-img'], s: 'libvirtd',
+    u: ['virsh list --all', 'virsh start <vm>'], note: 'Vérifiez que la virtualisation matérielle est activée : <code>grep -cE "vmx|svm" /proc/cpuinfo</code> doit être supérieur à 0.' },
+];
+
+/* Tableau des gestionnaires. Cellule : texte, null (pas d'équivalent) ou [commande|null, note]. */
+const PMS = [
+  { id: 'apt', label: 'apt', distros: 'Debian, Ubuntu, Mint', sel: 'deb' },
+  { id: 'dnf', label: 'dnf', distros: 'Fedora, RHEL, Rocky, Alma', sel: 'rpm' },
+  { id: 'pacman', label: 'pacman', distros: 'Arch, Manjaro', sel: 'arch' },
+  { id: 'zypper', label: 'zypper', distros: 'openSUSE, SLES', sel: null },
+  { id: 'apk', label: 'apk', distros: 'Alpine', sel: 'apk' },
+];
+const OPS = [
+  ['Mettre à jour la liste des paquets', 'apt update', 'dnf check-update', ['pacman -Sy', 'à éviter seul : toujours enchaîner avec -u (pacman -Syu)'], 'zypper refresh', 'apk update'],
+  ['Mettre à jour tout le système', 'apt update && apt full-upgrade', 'dnf upgrade --refresh', 'pacman -Syu', ['zypper update', 'Tumbleweed : zypper dup'], 'apk upgrade -U'],
+  ['Installer un paquet', 'apt install <paquet>', 'dnf install <paquet>', 'pacman -S <paquet>', 'zypper install <paquet>', 'apk add <paquet>'],
+  ['Installer un fichier téléchargé', 'apt install ./<fichier.deb>', 'dnf install ./<fichier.rpm>', 'pacman -U <fichier.pkg.tar.zst>', 'zypper install ./<fichier.rpm>', 'apk add --allow-untrusted <fichier.apk>'],
+  ['Désinstaller', 'apt remove <paquet>', 'dnf remove <paquet>', 'pacman -R <paquet>', 'zypper remove <paquet>', 'apk del <paquet>'],
+  ['Désinstaller + config + dépendances inutiles', 'apt purge --autoremove <paquet>', 'dnf remove <paquet>', 'pacman -Rns <paquet>', 'zypper remove --clean-deps <paquet>', 'apk del --purge <paquet>'],
+  ['Retirer les dépendances devenues inutiles', 'apt autoremove', 'dnf autoremove', 'pacman -Rns $(pacman -Qdtq)', ['zypper packages --unneeded', 'liste seulement : supprimez ensuite'], [null, 'automatique avec apk del']],
+  ['Chercher un paquet', 'apt search <mot>', 'dnf search <mot>', 'pacman -Ss <mot>', 'zypper search <mot>', 'apk search <mot>'],
+  ['Informations sur un paquet', 'apt show <paquet>', 'dnf info <paquet>', 'pacman -Si <paquet>', 'zypper info <paquet>', 'apk info -a <paquet>'],
+  ['Dépendances d\'un paquet', 'apt-cache depends <paquet>', 'dnf repoquery --requires <paquet>', ['pacman -Si <paquet>', 'ligne « Depends On »'], 'zypper info --requires <paquet>', 'apk info -R <paquet>'],
+  ['Lister les paquets installés', 'apt list --installed', 'dnf list --installed', 'pacman -Q', 'zypper search --installed-only', 'apk list --installed'],
+  ['Le paquet est-il installé ?', 'dpkg -l <paquet>', 'rpm -q <paquet>', 'pacman -Q <paquet>', 'rpm -q <paquet>', 'apk info -e <paquet>'],
+  ['Fichiers installés par un paquet', 'dpkg -L <paquet>', 'rpm -ql <paquet>', 'pacman -Ql <paquet>', 'rpm -ql <paquet>', 'apk info -L <paquet>'],
+  ['Quel paquet a installé ce fichier ?', 'dpkg -S <chemin>', 'rpm -qf <chemin>', 'pacman -Qo <chemin>', 'rpm -qf <chemin>', 'apk info --who-owns <chemin>'],
+  ['Quel paquet fournit ce fichier ? (non installé)', ['apt-file search <fichier>', 'installer apt-file puis apt-file update'], 'dnf provides <fichier>', ['pacman -F <fichier>', 'pacman -Fy d\'abord'], 'zypper search --provides <fichier>', null],
+  ['Vider le cache des paquets', 'apt clean', 'dnf clean all', 'pacman -Sc', 'zypper clean', 'apk cache clean'],
+  ['Bloquer la version d\'un paquet', 'apt-mark hold <paquet>', ['dnf versionlock add <paquet>', 'greffon versionlock'], [null, 'IgnorePkg = <paquet> dans /etc/pacman.conf'], 'zypper addlock <paquet>', 'apk add <paquet>=<version>'],
+  ['Historique des opérations', 'cat /var/log/apt/history.log', 'dnf history', 'cat /var/log/pacman.log', 'cat /var/log/zypp/history', null],
+  ['Ajouter un dépôt', [null, 'fichier dans /etc/apt/sources.list.d/ (Ubuntu : add-apt-repository)'], 'dnf config-manager addrepo --from-repofile=<url>', [null, 'section dans /etc/pacman.conf'], 'zypper addrepo <url> <nom>', [null, 'ligne dans /etc/apk/repositories']],
+  ['Vérifier l\'intégrité des fichiers', 'dpkg --verify', 'rpm -Va', 'pacman -Qkk', 'rpm -Va', 'apk audit'],
+];
+
+/* ------------------------------------------------------------------ */
+const state = { distro: 'deb', tab: 'cat', cat: 'all', q: '', open: new Set() };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const PH = /&lt;([^&<>]+?)&gt;/g;
+const code = (c) => `<code class="c">${esc(c).replace(PH, '<span class="ph">$1</span>')}</code>`;
+const plain = (c) => c.replace(/<([^<>]+?)>/g, '$1');
+const distro = () => DISTROS.find((d) => d.id === state.distro);
+const svcOf = (p, id) => (p.s && typeof p.s === 'object') ? p.s[id] : p.s;
+const startCmd = (svc) => state.distro === 'apk'
+  ? `rc-update add ${svc} default && rc-service ${svc} start`
+  : `sudo systemctl enable --now ${svc}`;
+
+PKGS.forEach((p, i) => {
+  p.i = i;
+  p.hay = norm([p.n, p.d, CATS[p.c], Object.values(p.p).filter(Boolean).join(' '), (p.b || []).join(' '),
+    p.port || '', typeof p.s === 'object' && p.s ? Object.values(p.s).join(' ') : (p.s || '')].join(' '));
+});
+
+let copyId = 0;
+const COPIES = [];
+function copyBtn(text) { COPIES[++copyId] = text; return `<button type="button" class="copy" data-copy="${copyId}" title="Copier">Copier</button>`; }
+function copyText(text, el) {
+  const done = () => { const t = el.textContent; el.classList.add('ok'); if (el.tagName === 'BUTTON') el.textContent = 'Copié ✓'; setTimeout(() => { el.classList.remove('ok'); if (el.tagName === 'BUTTON') el.textContent = t; }, 1200); };
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { /* rien */ }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+function renderDistros() {
+  $('distro').innerHTML = DISTROS.map((d) => `<button type="button" data-d="${d.id}" aria-pressed="${state.distro === d.id}">${esc(d.label)}</button>`).join('');
+}
+
+function renderCats() {
+  const toks = norm(state.q).split(/\s+/).filter(Boolean);
+  const n = (c) => PKGS.filter((p) => (c === 'all' || p.c === c) && toks.every((t) => p.hay.includes(t))).length;
+  $('cats').innerHTML = [['all', 'Toutes'], ...Object.entries(CATS)].map(([k, l]) =>
+    `<button type="button" class="chip" data-c="${k}" aria-pressed="${state.cat === k}">${esc(l)}<span class="n">${n(k)}</span></button>`).join('');
+}
+
+function detailHtml(p) {
+  const id = state.distro;
+  const names = '<table class="names">' + DISTROS.map((d) => `<tr class="${d.id === id ? 'sel' : ''}"><td>${esc(d.label)}</td><td>` +
+    (p.p[d.id] ? code(p.p[d.id]) : '<span class="none">pas de paquet dédié</span>') + '</td></tr>').join('') + '</table>';
+  let html = `<div><h4>Nom du paquet</h4>${names}</div>`;
+  if (p.b && p.b.length) html += `<div><h4>Commandes fournies</h4><div class="tags">${p.b.map((b) => `<span class="tag">${esc(b)}</span>`).join('')}</div></div>`;
+  const svc = svcOf(p, id);
+  if (svc) {
+    html += `<div><h4>Service${id === 'apk' ? ' (OpenRC)' : ' (systemd)'}</h4><ul class="lines">` +
+      `<li>${code(startCmd(svc))}${copyBtn(plain(startCmd(svc)))}</li>` +
+      `<li>${code(id === 'apk' ? `rc-service ${svc} status` : `systemctl status ${svc}`)}</li></ul>` +
+      (p.port ? `<div style="margin-top:6px;font-size:12.5px">Port : <span class="tag">${esc(p.port)}</span></div>` : '') + '</div>';
+  } else if (p.port) {
+    html += `<div><h4>Port</h4><span class="tag">${esc(p.port)}</span></div>`;
+  }
+  if (p.f && p.f.length) html += `<div><h4>Configuration</h4><ul class="lines">${p.f.map((f) => `<li>${code(f)}</li>`).join('')}</ul></div>`;
+  if (p.u && p.u.length) html += `<div><h4>Exemples</h4><ul class="lines">${p.u.map((u) => `<li>${code(u)}${copyBtn(plain(u))}</li>`).join('')}</ul></div>`;
+  if (p.note) html += `<div class="note">${p.note}</div>`;
+  return `<div class="detail">${html}</div>`;
+}
+
+function renderList() {
+  const toks = norm(state.q).split(/\s+/).filter(Boolean);
+  const list = PKGS.filter((p) => (state.cat === 'all' || p.c === state.cat) && toks.every((t) => p.hay.includes(t)));
+  $('count').textContent = `${list.length} paquet${list.length > 1 ? 's' : ''} · ${distro().label}`;
+  if (!list.length) { $('list').innerHTML = '<div class="empty">Aucun paquet ne correspond. Essayez le nom d\'une commande ou une autre catégorie.</div>'; return; }
+  COPIES.length = 0; copyId = 0;
+  $('list').innerHTML = '<div class="pkgs">' + list.map((p) => {
+    const name = p.p[state.distro];
+    const inst = name
+      ? `<span class="inst">${code(distro().install(name))}${copyBtn(distro().install(name))}</span>`
+      : '<span class="inst none">inclus ou pas de paquet dédié</span>';
+    return `<details class="pkg" data-i="${p.i}"${state.open.has(p.i) ? ' open' : ''}><summary>` +
+      `<span class="pname">${esc(p.n)}<span class="pcat">${esc(CATS[p.c])}</span></span>` +
+      `<span class="pdesc">${esc(p.d)}</span>${inst}</summary>${detailHtml(p)}</details>`;
+  }).join('') + '</div>';
+}
+
+function renderOps() {
+  const cell = (v) => {
+    const [c, n] = Array.isArray(v) ? v : [v, null];
+    if (!c && !n) return '<span class="none">—</span>';
+    return (c ? `<code class="c" data-plain="${esc(plain(c))}" title="Cliquer pour copier">${esc(c).replace(PH, '<span class="ph">$1</span>')}</code>` : '') +
+      (n ? `<span class="cell-note">${esc(n)}</span>` : '');
+  };
+  $('ops').innerHTML = '<thead><tr><th>Opération</th>' + PMS.map((pm) =>
+    `<th class="${pm.sel === state.distro ? 'sel' : ''}">${esc(pm.label)}<span class="distros">${esc(pm.distros)}</span></th>`).join('') + '</tr></thead><tbody>' +
+    OPS.map((row) => '<tr><td>' + esc(row[0]) + '</td>' + row.slice(1).map((v, i) =>
+      `<td class="${PMS[i].sel === state.distro ? 'sel' : ''}">${cell(v)}</td>`).join('') + '</tr>').join('') + '</tbody>';
+}
+
+function render() { renderDistros(); renderCats(); renderList(); renderOps(); }
+
+function setTab(t) {
+  state.tab = t;
+  $('tab-cat').setAttribute('aria-selected', String(t === 'cat'));
+  $('tab-ops').setAttribute('aria-selected', String(t === 'ops'));
+  $('panel-cat').hidden = t !== 'cat';
+  $('panel-ops').hidden = t !== 'ops';
+}
+
+$('distro').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b) return; state.distro = b.dataset.d; render(); });
+$('cats').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; state.cat = b.dataset.c; renderCats(); renderList(); });
+$('q').addEventListener('input', (e) => { state.q = e.target.value; renderCats(); renderList(); });
+$('tab-cat').addEventListener('click', () => setTab('cat'));
+$('tab-ops').addEventListener('click', () => setTab('ops'));
+$('list').addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.matches || !d.matches('details.pkg')) return;
+  const i = +d.dataset.i; if (d.open) state.open.add(i); else state.open.delete(i);
+}, true);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.copy');
+  if (b) { e.preventDefault(); e.stopPropagation(); copyText(COPIES[+b.dataset.copy], b); return; }
+  const c = e.target.closest('table.ops code[data-plain]');
+  if (c) copyText(c.dataset.plain, c);
+});
+
+render();
+</script>

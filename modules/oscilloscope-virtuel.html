@@ -1,0 +1,319 @@
+<!--
+title: Oscilloscope virtuel & générateur de signaux
+category: outil
+description: Générez des signaux (sinus, carré, triangle, dent de scie) sur deux voies et observez-les sur un oscilloscope simulé, avec réglages time/div et volts/div et mesures automatiques (période, fréquence, Vpp, Vrms).
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+
+  .scope-wrap{ display:grid; gap:14px; grid-template-columns:1fr; }
+  @media (min-width:760px){ .scope-wrap{ grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr); } }
+
+  .screen-box{ background:#080d0a; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  canvas{ width:100%; height:auto; display:block; border-radius:6px; }
+
+  .controls{ display:flex; flex-direction:column; gap:12px; }
+  .cpanel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .cpanel h3{ margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim);
+              display:flex; align-items:center; gap:8px; }
+  .dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .field{ margin-bottom:9px; }
+  .field:last-child{ margin-bottom:0; }
+  label{ font-size:12px; color:var(--text-dim); display:flex; justify-content:space-between; margin-bottom:3px; }
+  label .v{ color:var(--teal); font-family:var(--mono); }
+  input[type=range]{ width:100%; accent-color:var(--amber); }
+  select{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:7px 9px;
+          border-radius:7px; font-size:13px; }
+  .togrow{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text); cursor:pointer; }
+  .togrow input{ accent-color:var(--amber); }
+
+  .btns{ display:flex; gap:8px; flex-wrap:wrap; }
+  button.act{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:8px 16px;
+              border-radius:8px; cursor:pointer; font-size:13px; }
+  button.act.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  button.act:hover{ opacity:.9; }
+
+  .meas{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:12.5px; }
+  .meas .m{ display:flex; justify-content:space-between; border-bottom:1px dashed var(--line); padding:3px 0; }
+  .meas .m b{ font-family:var(--mono); }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.65; color:var(--text); }
+  .doc-body b{ color:var(--teal); } .doc-body code{ font-family:var(--mono); color:var(--amber); font-size:12px; }
+</style>
+
+<h2>📈 Oscilloscope virtuel &amp; générateur de signaux</h2>
+
+<div class="scope-wrap">
+  <div class="screen-box">
+    <canvas id="scope" width="700" height="480"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="cpanel">
+      <h3><span class="dot" id="dot1"></span> Voie 1 (CH1)</h3>
+      <label class="togrow"><input type="checkbox" id="en1" checked onchange="draw()"> Activer la voie 1</label>
+      <div class="field"><label>Forme</label>
+        <select id="w1" onchange="draw()">
+          <option value="sinus">Sinusoïdal</option>
+          <option value="carre">Carré</option>
+          <option value="triangle">Triangle</option>
+          <option value="scie">Dent de scie</option>
+        </select>
+      </div>
+      <div class="field"><label>Fréquence <span class="v" id="f1v">100 Hz</span></label>
+        <input type="range" id="f1" min="10" max="1000" step="5" value="100" oninput="draw()"></div>
+      <div class="field"><label>Amplitude <span class="v" id="a1v">2.0 V</span></label>
+        <input type="range" id="a1" min="0" max="4" step="0.1" value="2" oninput="draw()"></div>
+      <div class="field"><label>Décalage (offset) <span class="v" id="o1v">0.0 V</span></label>
+        <input type="range" id="o1" min="-3" max="3" step="0.1" value="0" oninput="draw()"></div>
+      <div class="field"><label>Phase <span class="v" id="p1v">0°</span></label>
+        <input type="range" id="p1" min="0" max="360" step="5" value="0" oninput="draw()"></div>
+    </div>
+
+    <div class="cpanel">
+      <h3><span class="dot" id="dot2"></span> Voie 2 (CH2)</h3>
+      <label class="togrow"><input type="checkbox" id="en2" onchange="draw()"> Activer la voie 2</label>
+      <div class="field"><label>Forme</label>
+        <select id="w2" onchange="draw()">
+          <option value="sinus">Sinusoïdal</option>
+          <option value="carre">Carré</option>
+          <option value="triangle">Triangle</option>
+          <option value="scie">Dent de scie</option>
+        </select>
+      </div>
+      <div class="field"><label>Fréquence <span class="v" id="f2v">200 Hz</span></label>
+        <input type="range" id="f2" min="10" max="1000" step="5" value="200" oninput="draw()"></div>
+      <div class="field"><label>Amplitude <span class="v" id="a2v">1.5 V</span></label>
+        <input type="range" id="a2" min="0" max="4" step="0.1" value="1.5" oninput="draw()"></div>
+      <div class="field"><label>Décalage (offset) <span class="v" id="o2v">0.0 V</span></label>
+        <input type="range" id="o2" min="-3" max="3" step="0.1" value="0" oninput="draw()"></div>
+      <div class="field"><label>Phase <span class="v" id="p2v">90°</span></label>
+        <input type="range" id="p2" min="0" max="360" step="5" value="90" oninput="draw()"></div>
+      <label class="togrow" style="margin-top:8px;"><input type="checkbox" id="sum" onchange="draw()"> Afficher la somme CH1 + CH2</label>
+    </div>
+
+    <div class="cpanel">
+      <h3>Base de temps &amp; verticale</h3>
+      <div class="field"><label>Time / div</label>
+        <select id="tdiv" onchange="draw()">
+          <option value="0.1">0,1 ms/div</option>
+          <option value="0.2">0,2 ms/div</option>
+          <option value="0.5">0,5 ms/div</option>
+          <option value="1" selected>1 ms/div</option>
+          <option value="2">2 ms/div</option>
+          <option value="5">5 ms/div</option>
+        </select>
+      </div>
+      <div class="field"><label>Volts / div</label>
+        <select id="vdiv" onchange="draw()">
+          <option value="0.2">0,2 V/div</option>
+          <option value="0.5">0,5 V/div</option>
+          <option value="1" selected>1 V/div</option>
+          <option value="2">2 V/div</option>
+        </select>
+      </div>
+      <div class="btns" style="margin-top:4px;">
+        <button class="act" id="runBtn" onclick="toggleRun()">⏸ Pause</button>
+        <button class="act ghost" onclick="resetScope()">↺ Réinitialiser</button>
+      </div>
+    </div>
+
+    <div class="cpanel">
+      <h3>Mesures</h3>
+      <div class="meas" id="meas"></div>
+    </div>
+  </div>
+</div>
+
+<details class="doc">
+  <summary>📖 Documentation — lire un oscilloscope</summary>
+  <div class="doc-body">
+    <p>Un <b>oscilloscope</b> affiche la tension d'un signal (axe vertical) en fonction du
+    temps (axe horizontal). L'écran est quadrillé en <b>divisions</b> (« div »).</p>
+    <ul>
+      <li><b>Time / div</b> : durée représentée par une division horizontale. Plus la valeur
+      est petite, plus on « zoome » sur le temps. La <b>période</b> d'un signal se lit en
+      comptant les divisions d'un motif complet : <code>T = (nb divisions) × (time/div)</code>,
+      puis <code>f = 1 / T</code>.</li>
+      <li><b>Volts / div</b> : tension représentée par une division verticale. L'amplitude
+      crête-à-crête se lit : <code>Vpp = (nb divisions) × (volts/div)</code>.</li>
+      <li><b>Formes d'onde</b> : le <b>sinus</b> est le signal « pur » de base ; le <b>carré</b>
+      alterne brutalement entre deux niveaux (signaux logiques, horloges) ; le <b>triangle</b>
+      et la <b>dent de scie</b> montent/descendent linéairement (balayage, générateurs).</li>
+      <li><b>Vrms</b> (valeur efficace) dépend de la forme : sinus = <code>A/√2</code>,
+      carré = <code>A</code>, triangle/dent de scie = <code>A/√3</code>.</li>
+      <li><b>Déphasage</b> : décalage horizontal entre deux voies de même fréquence, mesuré
+      en degrés (360° = une période).</li>
+    </ul>
+    <p>Sur un vrai appareil, le <b>déclenchement (trigger)</b> stabilise l'image en démarrant
+    toujours le tracé au même point du signal — ici la trace est simplement figée en pause.</p>
+  </div>
+</details>
+
+<script>
+const cv = document.getElementById('scope');
+const ctx = cv.getContext('2d');
+const DIVX = 10, DIVY = 8;               // divisions écran (10 × 8)
+let running = true, tOffset = 0, raf = null;
+
+function cssVar(name, fallback){
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
+}
+const $ = id => document.getElementById(id);
+
+function signal(type, t, f, amp, phaseDeg, offset){
+  const ph = phaseDeg * Math.PI / 180;
+  const ang = 2 * Math.PI * f * t + ph;
+  let y;
+  switch(type){
+    case 'carre':    y = Math.sin(ang) >= 0 ? 1 : -1; break;
+    case 'triangle': y = (2/Math.PI) * Math.asin(Math.sin(ang)); break;
+    case 'scie': {
+      const frac = (f * t + phaseDeg/360) % 1;
+      y = 2 * (frac - Math.floor(frac + 0.5)); break;   // rampe -1 → 1
+    }
+    default:         y = Math.sin(ang);               // sinus
+  }
+  return amp * y + offset;
+}
+
+function rmsFactor(type){
+  if (type === 'sinus') return 1/Math.SQRT2;
+  if (type === 'carre') return 1;
+  return 1/Math.sqrt(3);                               // triangle & dent de scie
+}
+
+function readCh(i){
+  return {
+    on:   $('en'+i).checked,
+    type: $('w'+i).value,
+    f:    parseFloat($('f'+i).value),
+    amp:  parseFloat($('a'+i).value),
+    off:  parseFloat($('o'+i).value),
+    ph:   parseFloat($('p'+i).value),
+  };
+}
+
+function updateLabels(){
+  $('f1v').textContent = $('f1').value + ' Hz'; $('a1v').textContent = (+$('a1').value).toFixed(1) + ' V';
+  $('o1v').textContent = (+$('o1').value).toFixed(1) + ' V'; $('p1v').textContent = $('p1').value + '°';
+  $('f2v').textContent = $('f2').value + ' Hz'; $('a2v').textContent = (+$('a2').value).toFixed(1) + ' V';
+  $('o2v').textContent = (+$('o2').value).toFixed(1) + ' V'; $('p2v').textContent = $('p2').value + '°';
+}
+
+function draw(){
+  updateLabels();
+  const W = cv.width, H = cv.height;
+  const cellX = W / DIVX, cellY = H / DIVY;
+  const tdiv = parseFloat($('tdiv').value) / 1000;    // s/div
+  const vdiv = parseFloat($('vdiv').value);           // V/div
+  const totalT = tdiv * DIVX;
+  const midY = H / 2;
+  const trace1 = cssVar('--amber', '#ffb900');
+  const trace2 = cssVar('--teal', '#39d0c8');
+  const traceS = cssVar('--green', '#37d67a');
+
+  $('dot1').style.background = trace1;
+  $('dot2').style.background = trace2;
+
+  // fond + grille
+  ctx.fillStyle = '#080d0a';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(120,180,140,0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= DIVX; i++){ ctx.moveTo(i*cellX, 0); ctx.lineTo(i*cellX, H); }
+  for (let j = 0; j <= DIVY; j++){ ctx.moveTo(0, j*cellY); ctx.lineTo(W, j*cellY); }
+  ctx.stroke();
+  // axes centraux + graduations
+  ctx.strokeStyle = 'rgba(150,200,160,0.45)';
+  ctx.beginPath();
+  ctx.moveTo(W/2, 0); ctx.lineTo(W/2, H);
+  ctx.moveTo(0, midY); ctx.lineTo(W, midY);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(150,200,160,0.5)';
+  ctx.beginPath();
+  for (let i = 0; i <= DIVX*5; i++){ const x = i*cellX/5; ctx.moveTo(x, midY-3); ctx.lineTo(x, midY+3); }
+  for (let j = 0; j <= DIVY*5; j++){ const y = j*cellY/5; ctx.moveTo(W/2-3, y); ctx.lineTo(W/2+3, y); }
+  ctx.stroke();
+
+  const chans = [readCh(1), readCh(2)];
+  function plot(fn, color){
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    for (let px = 0; px <= W; px++){
+      const t = (px / W) * totalT + tOffset;
+      const v = fn(t);
+      const y = midY - (v / vdiv) * cellY;
+      if (px === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+    }
+    ctx.stroke();
+  }
+
+  if (chans[0].on){ const c = chans[0]; plot(t => signal(c.type,t,c.f,c.amp,c.ph,c.off), trace1); }
+  if (chans[1].on){ const c = chans[1]; plot(t => signal(c.type,t,c.f,c.amp,c.ph,c.off), trace2); }
+  if ($('sum').checked && chans[0].on && chans[1].on){
+    plot(t => signal(chans[0].type,t,chans[0].f,chans[0].amp,chans[0].ph,chans[0].off) +
+              signal(chans[1].type,t,chans[1].f,chans[1].amp,chans[1].ph,chans[1].off), traceS);
+  }
+
+  // libellés d'échelle
+  ctx.fillStyle = 'rgba(180,220,190,0.75)'; ctx.font = '12px monospace';
+  ctx.fillText($('tdiv').selectedOptions[0].text.replace(' ', ' '), 8, H-8);
+  ctx.fillText($('vdiv').selectedOptions[0].text, W-90, 16);
+
+  renderMeas(chans, vdiv, tdiv);
+}
+
+function renderMeas(chans, vdiv, tdiv){
+  const rows = [];
+  chans.forEach((c, idx) => {
+    if (!c.on) return;
+    const T = 1 / c.f;
+    const vrms = c.amp * rmsFactor(c.type);
+    const divsPerPeriod = (T / tdiv);
+    rows.push(`<div class="m"><span>CH${idx+1} période</span><b>${(T*1000).toFixed(3)} ms</b></div>`);
+    rows.push(`<div class="m"><span>CH${idx+1} fréquence</span><b>${c.f.toFixed(0)} Hz</b></div>`);
+    rows.push(`<div class="m"><span>CH${idx+1} Vpp</span><b>${(2*c.amp).toFixed(2)} V</b></div>`);
+    rows.push(`<div class="m"><span>CH${idx+1} Vrms</span><b>${vrms.toFixed(2)} V</b></div>`);
+    rows.push(`<div class="m"><span>CH${idx+1} T (div)</span><b>${divsPerPeriod.toFixed(2)}</b></div>`);
+  });
+  if (chans[0].on && chans[1].on && chans[0].f === chans[1].f){
+    let dphi = (chans[1].ph - chans[0].ph) % 360; if (dphi < 0) dphi += 360;
+    rows.push(`<div class="m"><span>Déphasage</span><b>${dphi.toFixed(0)}°</b></div>`);
+  }
+  $('meas').innerHTML = rows.join('') || '<div class="m"><span>Aucune voie active</span><b>—</b></div>';
+}
+
+function loop(){
+  if (!running) return;
+  const tdiv = parseFloat($('tdiv').value) / 1000;
+  tOffset += tdiv * 0.6 * (1/60);        // défilement ~0,6 div/s
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+function toggleRun(){
+  running = !running;
+  $('runBtn').textContent = running ? '⏸ Pause' : '▶ Lancer';
+  if (running) loop();
+}
+function resetScope(){
+  tOffset = 0;
+  [['w1','sinus'],['f1','100'],['a1','2'],['o1','0'],['p1','0'],
+   ['w2','sinus'],['f2','200'],['a2','1.5'],['o2','0'],['p2','90'],
+   ['tdiv','1'],['vdiv','1']].forEach(([id,v]) => { $(id).value = v; });
+  $('en1').checked = true; $('en2').checked = false; $('sum').checked = false;
+  draw();
+}
+
+// Redémarre l'animation quand le thème change (les couleurs sont relues à chaque frame).
+draw();
+loop();
+</script>

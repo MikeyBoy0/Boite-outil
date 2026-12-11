@@ -1,0 +1,484 @@
+<!--
+title: Résistances — code couleur et associations
+category: outil
+description: Décode et encode le code des couleurs (4, 5 ou 6 anneaux) et calcule la résistance équivalente d'associations série / parallèle.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  h3{ font-size:14px; margin:0 0 12px; }
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  .caption{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); margin-bottom:12px; }
+  .section{ margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start; }
+  @media (max-width:760px){ .grid2{ grid-template-columns:1fr; } }
+
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); margin-bottom:6px; font-family:var(--mono); }
+  input[type=text], input[type=number], select{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
+    padding:9px 12px; border-radius:8px; font-size:14px; font-family:var(--mono); }
+  button{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:9px 18px; border-radius:8px; cursor:pointer; font-size:14px; }
+  button:hover{ opacity:.88; }
+  button.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  button.mini{ padding:6px 10px; font-size:12px; }
+
+  .tabs{ display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
+  .tab{ padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text-dim);
+        font-size:13px; font-weight:600; cursor:pointer; }
+  .tab.active{ background:var(--amber); color:#0c1420; border-color:var(--amber); }
+
+  /* --- dessin de la résistance --- */
+  .res{ display:flex; align-items:center; justify-content:center; margin:6px 0 16px; }
+  .body{ position:relative; display:flex; align-items:center; gap:7px; padding:0 16px;
+         height:62px; border-radius:10px; background:#d9c08a; border:1px solid #00000033; }
+  .lead{ width:26px; height:3px; background:var(--text-dim); }
+  .band{ width:11px; height:100%; border-radius:1px; box-shadow:0 0 0 1px #00000022 inset; }
+  .band.gap{ margin-left:14px; }
+
+  .bandsel{ display:flex; gap:10px; flex-wrap:wrap; }
+  .bandsel .field{ flex:1; min-width:112px; margin-bottom:0; }
+
+  .result-row{ display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:7px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .result-row:last-child{ border-bottom:none; }
+  .result-row .k{ color:var(--text-dim); }
+  .result-row .v{ font-family:var(--mono); color:var(--teal); font-weight:600; text-align:right; }
+  .big{ font-family:var(--mono); font-size:26px; font-weight:700; color:var(--amber); }
+
+  table{ width:100%; border-collapse:collapse; margin-top:10px; }
+  th, td{ border:1px solid var(--line); padding:6px 9px; text-align:left; font-size:12.5px; }
+  th{ background:var(--bg-panel); color:var(--amber); font-family:var(--mono); font-weight:600; }
+  td.n{ font-family:var(--mono); }
+  .sw{ display:inline-block; width:13px; height:13px; border-radius:3px; box-shadow:0 0 0 1px #00000033; vertical-align:-2px; margin-right:7px; }
+
+  .rlist{ display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
+  .rrow{ display:flex; gap:8px; align-items:center; }
+  .rrow input{ flex:1; }
+  .rrow .idx{ font-family:var(--mono); color:var(--text-dim); font-size:12px; width:26px; }
+  .err{ color:var(--red); font-size:13px; margin-top:8px; }
+  .hint{ font-size:12.5px; color:var(--text-dim); line-height:1.55; margin-top:10px; }
+  .formula{ font-family:var(--mono); font-size:12.5px; color:var(--text-dim); margin-top:8px; word-break:break-all; }
+</style>
+
+<h2>🎚️ Résistances — code couleur et associations</h2>
+
+<!-- ================= CODE COULEUR ================= -->
+<div class="panel">
+  <div class="caption">Code des couleurs</div>
+  <div class="tabs">
+    <button class="tab active" id="t-dec" onclick="setDir('dec')">Couleurs → valeur</button>
+    <button class="tab" id="t-enc" onclick="setDir('enc')">Valeur → couleurs</button>
+  </div>
+
+  <div class="res"><span class="lead"></span><div class="body" id="resBody"></div><span class="lead"></span></div>
+
+  <div class="field" style="max-width:220px;">
+    <label>Nombre d'anneaux</label>
+    <select id="nBands" onchange="onBandCount()">
+      <option value="4" selected>4 anneaux</option>
+      <option value="5">5 anneaux</option>
+      <option value="6">6 anneaux</option>
+    </select>
+  </div>
+
+  <!-- décodage -->
+  <div id="decZone">
+    <div class="bandsel" id="bandSelects"></div>
+  </div>
+
+  <!-- encodage -->
+  <div id="encZone" style="display:none;">
+    <div class="grid2">
+      <div class="field">
+        <label>Valeur</label>
+        <input type="text" id="encVal" value="4.7k" placeholder="Ex: 470, 4.7k, 1M, 0.22" oninput="encode()">
+      </div>
+      <div class="field">
+        <label>Tolérance</label>
+        <select id="encTol" onchange="encode()"></select>
+      </div>
+    </div>
+    <div class="err" id="encErr"></div>
+  </div>
+
+  <div class="grid2" style="margin-top:18px;">
+    <div>
+      <div class="big" id="rValue">—</div>
+      <div class="hint" id="rSeries"></div>
+    </div>
+    <div>
+      <div class="result-row"><span class="k">Valeur nominale</span><span class="v" id="rNom">—</span></div>
+      <div class="result-row"><span class="k">Tolérance</span><span class="v" id="rTol">—</span></div>
+      <div class="result-row"><span class="k">Plage garantie</span><span class="v" id="rRange">—</span></div>
+      <div class="result-row" id="rowTc" style="display:none;"><span class="k">Coeff. de température</span><span class="v" id="rTc">—</span></div>
+    </div>
+  </div>
+  <div class="hint" id="readHint"></div>
+</div>
+
+<!-- ================= ASSOCIATIONS ================= -->
+<div class="section">
+  <h3>Résistance équivalente</h3>
+  <div class="grid2">
+    <div>
+      <div class="tabs">
+        <button class="tab active" id="t-ser" onclick="setAssoc('serie')">Série</button>
+        <button class="tab" id="t-par" onclick="setAssoc('parallele')">Parallèle</button>
+      </div>
+      <div class="rlist" id="rlist"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="ghost mini" onclick="addResistor()">+ Ajouter</button>
+        <button class="ghost mini" onclick="resetResistors()">Réinitialiser</button>
+      </div>
+      <div class="hint">
+        Valeurs acceptées avec préfixe : <code>470</code>, <code>4.7k</code>,
+        <code>1M</code>, <code>2k2</code> (notation où le préfixe remplace la virgule).
+      </div>
+    </div>
+    <div class="panel">
+      <div class="caption">Résultat</div>
+      <div class="big" id="eqValue">—</div>
+      <div class="formula" id="eqFormula"></div>
+      <div class="result-row" style="margin-top:12px;"><span class="k">Nombre de résistances</span><span class="v" id="eqCount">0</span></div>
+      <div class="result-row"><span class="k">Valeur normalisée E24 la plus proche</span><span class="v" id="eqE24">—</span></div>
+      <div class="err" id="eqErr"></div>
+      <div class="hint" id="eqHint"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TABLE DE RÉFÉRENCE ================= -->
+<div class="section">
+  <h3>Table de référence</h3>
+  <table id="refTable"></table>
+  <div class="hint">
+    L'anneau de tolérance est repéré par un espacement légèrement plus grand.
+    En cas de doute sur le sens de lecture : une lecture à l'envers donne
+    presque toujours une valeur absurde (multiplicateur or/argent en tête,
+    ou valeur hors des séries normalisées).
+  </div>
+</div>
+
+<script>
+/* Couleurs réelles des anneaux : ce sont des DONNÉES du composant physique
+   (marron, rouge, or…), pas des couleurs d'interface — elles ne doivent donc
+   pas suivre le thème du site, contrairement à tout le reste du module. */
+const COLORS = [
+  { name:'Noir',   hex:'#1b1b1b', digit:0, mult:1,      tol:null,  tc:null },
+  { name:'Marron', hex:'#7a4a1e', digit:1, mult:10,     tol:1,     tc:100  },
+  { name:'Rouge',  hex:'#c62828', digit:2, mult:100,    tol:2,     tc:50   },
+  { name:'Orange', hex:'#ef6c00', digit:3, mult:1e3,    tol:null,  tc:15   },
+  { name:'Jaune',  hex:'#f9d423', digit:4, mult:1e4,    tol:null,  tc:25   },
+  { name:'Vert',   hex:'#2e7d32', digit:5, mult:1e5,    tol:0.5,   tc:null },
+  { name:'Bleu',   hex:'#1565c0', digit:6, mult:1e6,    tol:0.25,  tc:10   },
+  { name:'Violet', hex:'#6a1b9a', digit:7, mult:1e7,    tol:0.1,   tc:5    },
+  { name:'Gris',   hex:'#757575', digit:8, mult:1e8,    tol:0.05,  tc:null },
+  { name:'Blanc',  hex:'#f5f5f5', digit:9, mult:1e9,    tol:null,  tc:null },
+  { name:'Or',     hex:'#c9a227', digit:null, mult:0.1, tol:5,     tc:null },
+  { name:'Argent', hex:'#b0b0b0', digit:null, mult:0.01, tol:10,   tc:null },
+];
+const byName = n => COLORS.find(c => c.name === n);
+
+const E24 = [10,11,12,13,15,16,18,20,22,24,27,30,33,36,39,43,47,51,56,62,68,75,82,91];
+const E12 = [10,12,15,18,22,27,33,39,47,56,68,82];
+const E6  = [10,15,22,33,47,68];
+
+/* ------------------------------------------------------------------ *
+ * Format / parsing
+ * ------------------------------------------------------------------ */
+function fmtOhm(v) {
+  if (!isFinite(v)) return '—';
+  if (v === 0) return '0 Ω';
+  const units = [[1e9,'GΩ'],[1e6,'MΩ'],[1e3,'kΩ'],[1,'Ω'],[1e-3,'mΩ']];
+  for (const [f, u] of units) {
+    if (Math.abs(v) >= f) {
+      const n = v / f;
+      // 3 chiffres significatifs suffisent : au-delà, on affiche du bruit
+      // (les tolérances usuelles sont de 1 % à 10 %).
+      return `${parseFloat(n.toPrecision(4)).toLocaleString('fr-FR')} ${u}`;
+    }
+  }
+  return v.toExponential(2) + ' Ω';
+}
+
+/** Accepte 470 · 4.7k · 4k7 · 1M · 0,22 · 2M2 · 100R */
+function parseOhm(s) {
+  if (!s) return NaN;
+  let t = String(s).trim().replace(/\s|Ω|ohms?/gi, '').replace(',', '.');
+  const mult = { r:1, k:1e3, m:1e6, g:1e9 };
+  // notation « 4k7 » : le préfixe tient lieu de séparateur décimal
+  let m = t.match(/^(\d+)([rkmg])(\d+)$/i);
+  if (m) return parseFloat(m[1] + '.' + m[3]) * mult[m[2].toLowerCase()];
+  m = t.match(/^(\d*\.?\d+)\s*([rkmg])?$/i);
+  if (m) return parseFloat(m[1]) * (m[2] ? mult[m[2].toLowerCase()] : 1);
+  return NaN;
+}
+
+/**
+ * Série normalisée la plus grossière contenant la valeur, ou null.
+ *
+ * La mantisse est ramenée dans [10, 100). Il ne suffit PAS de l'arrondir
+ * avant de la chercher dans les tables : 1234 donnerait 12,34 → 12, donc
+ * « E12 », alors que 1,234 kΩ n'est une valeur normalisée d'aucune série.
+ * On exige donc que la mantisse soit déjà entière (à l'epsilon flottant
+ * près).
+ */
+function seriesOf(value) {
+  if (!isFinite(value) || value <= 0) return null;
+  let m = value;
+  while (m >= 100) m /= 10;
+  while (m < 10) m *= 10;
+  const r = Math.round(m);
+  if (Math.abs(m - r) > 1e-6 * r) return null;
+  if (E6.includes(r))  return 'E6';
+  if (E12.includes(r)) return 'E12';
+  if (E24.includes(r)) return 'E24';
+  return null;
+}
+function nearestE24(value) {
+  if (!isFinite(value) || value <= 0) return NaN;
+  let dec = 1, m = value;
+  while (m >= 100) { m /= 10; dec *= 10; }
+  while (m < 10)   { m *= 10; dec /= 10; }
+  let best = E24[0], bd = Infinity;
+  for (const e of E24) { const d = Math.abs(Math.log(e) - Math.log(m)); if (d < bd) { bd = d; best = e; } }
+  return best * dec;
+}
+
+/* ------------------------------------------------------------------ *
+ * Code couleur — décodage
+ * ------------------------------------------------------------------ */
+let dir = 'dec';
+let bands = [];   // noms des couleurs sélectionnées
+
+function bandRoles(n) {
+  if (n === 4) return ['Chiffre 1', 'Chiffre 2', 'Multiplicateur', 'Tolérance'];
+  if (n === 5) return ['Chiffre 1', 'Chiffre 2', 'Chiffre 3', 'Multiplicateur', 'Tolérance'];
+  return ['Chiffre 1', 'Chiffre 2', 'Chiffre 3', 'Multiplicateur', 'Tolérance', 'Coeff. temp.'];
+}
+function allowedFor(role) {
+  if (role.startsWith('Chiffre')) return COLORS.filter(c => c.digit !== null);
+  if (role === 'Multiplicateur')  return COLORS;
+  if (role === 'Tolérance')       return COLORS.filter(c => c.tol !== null);
+  return COLORS.filter(c => c.tc !== null);
+}
+
+function setDir(d) {
+  dir = d;
+  document.getElementById('t-dec').classList.toggle('active', d === 'dec');
+  document.getElementById('t-enc').classList.toggle('active', d === 'enc');
+  document.getElementById('decZone').style.display = d === 'dec' ? '' : 'none';
+  document.getElementById('encZone').style.display = d === 'enc' ? '' : 'none';
+  d === 'dec' ? decode() : encode();
+}
+
+function onBandCount() {
+  buildBandSelects();
+  dir === 'dec' ? decode() : encode();
+}
+
+function buildBandSelects() {
+  const n = parseInt(document.getElementById('nBands').value);
+  const roles = bandRoles(n);
+  const defaults = { 4: ['Jaune','Violet','Rouge','Or'],
+                     5: ['Marron','Vert','Noir','Marron','Marron'],
+                     6: ['Marron','Vert','Noir','Marron','Marron','Rouge'] }[n];
+  bands = defaults.slice();
+  document.getElementById('bandSelects').innerHTML = roles.map((role, i) => `
+    <div class="field">
+      <label>${role}</label>
+      <select data-i="${i}" onchange="onBandChange(${i}, this.value)">
+        ${allowedFor(role).map(c =>
+          `<option value="${c.name}"${c.name === defaults[i] ? ' selected' : ''}>${c.name}</option>`).join('')}
+      </select>
+    </div>`).join('');
+}
+
+function onBandChange(i, name) { bands[i] = name; decode(); }
+
+function drawBands(names, n) {
+  const body = document.getElementById('resBody');
+  body.innerHTML = names.map((name, i) => {
+    const c = byName(name);
+    // l'anneau de tolérance est physiquement écarté des autres
+    const gap = (i === n - 1 - (n === 6 ? 1 : 0)) ? ' gap' : '';
+    return c ? `<div class="band${gap}" style="background:${c.hex}" title="${name}"></div>` : '';
+  }).join('');
+}
+
+function decode() {
+  const n = parseInt(document.getElementById('nBands').value);
+  const roles = bandRoles(n);
+  drawBands(bands, n);
+
+  let digits = '';
+  let mult = 1, tol = null, tc = null;
+  roles.forEach((role, i) => {
+    const c = byName(bands[i]);
+    if (!c) return;
+    if (role.startsWith('Chiffre')) digits += c.digit;
+    else if (role === 'Multiplicateur') mult = c.mult;
+    else if (role === 'Tolérance') tol = c.tol;
+    else tc = c.tc;
+  });
+
+  const value = parseInt(digits, 10) * mult;
+  showValue(value, tol, tc, n);
+}
+
+function showValue(value, tol, tc, n) {
+  document.getElementById('rValue').textContent = fmtOhm(value);
+  document.getElementById('rNom').textContent = fmtOhm(value);
+  document.getElementById('rTol').textContent = tol === null ? '±20 % (pas d\'anneau)' : `±${tol} %`;
+  const t = tol === null ? 20 : tol;
+  document.getElementById('rRange').textContent =
+    `${fmtOhm(value * (1 - t / 100))} → ${fmtOhm(value * (1 + t / 100))}`;
+  document.getElementById('rowTc').style.display = (n === 6 && tc !== null) ? '' : 'none';
+  document.getElementById('rTc').textContent = tc !== null ? `${tc} ppm/°C` : '—';
+
+  const s = seriesOf(value);
+  document.getElementById('rSeries').innerHTML = s
+    ? `Valeur normalisée, présente dès la série <strong>${s}</strong> ` +
+      `(donc aussi dans toutes les séries plus fines).`
+    : `Cette mantisse n'appartient pas aux séries E6/E12/E24 : vérifiez la lecture des anneaux ` +
+      `(ou il s'agit d'une résistance de précision E48/E96).`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Code couleur — encodage
+ * ------------------------------------------------------------------ */
+function buildTolSelect() {
+  const sel = document.getElementById('encTol');
+  sel.innerHTML = COLORS.filter(c => c.tol !== null)
+    .map(c => `<option value="${c.name}"${c.name === 'Or' ? ' selected' : ''}>±${c.tol} % (${c.name})</option>`).join('');
+}
+
+function encode() {
+  const n = parseInt(document.getElementById('nBands').value);
+  const nDigits = n === 4 ? 2 : 3;
+  const value = parseOhm(document.getElementById('encVal').value);
+  const err = document.getElementById('encErr');
+  err.textContent = '';
+
+  if (!isFinite(value) || value <= 0) {
+    err.textContent = 'Valeur invalide. Exemples acceptés : 470, 4.7k, 4k7, 1M, 0.22.';
+    document.getElementById('resBody').innerHTML = '';
+    document.getElementById('rValue').textContent = '—';
+    return;
+  }
+
+  // mantisse ramenée à nDigits chiffres, puis exposant du multiplicateur
+  let exp = Math.floor(Math.log10(value)) - (nDigits - 1);
+  let mant = Math.round(value / Math.pow(10, exp));
+  if (mant >= Math.pow(10, nDigits)) { mant = Math.round(mant / 10); exp++; }
+
+  const multColor = COLORS.find(c => Math.abs(c.mult - Math.pow(10, exp)) < Math.pow(10, exp) * 1e-9);
+  if (!multColor) {
+    err.textContent = `Valeur hors de la plage codable avec ${n} anneaux (multiplicateur ×10^${exp} inexistant).`;
+    document.getElementById('resBody').innerHTML = '';
+    return;
+  }
+
+  const digits = String(mant).padStart(nDigits, '0').split('').map(d => COLORS[+d].name);
+  const tolName = document.getElementById('encTol').value;
+  const names = [...digits, multColor.name, tolName];
+  if (n === 6) names.push('Rouge');   // 50 ppm/°C, le cas le plus courant
+
+  drawBands(names, n);
+
+  const rounded = mant * Math.pow(10, exp);
+  if (Math.abs(rounded - value) / value > 1e-9) {
+    err.textContent = `Arrondi à ${fmtOhm(rounded)} : ${n} anneaux ne codent que ${nDigits} chiffres significatifs.`;
+  }
+  showValue(rounded, byName(tolName).tol, n === 6 ? 50 : null, n);
+
+  document.getElementById('readHint').innerHTML =
+    'Anneaux : ' + names.map(x => `<span class="sw" style="background:${byName(x).hex}"></span>${x}`).join(' · ');
+}
+
+/* ------------------------------------------------------------------ *
+ * Associations série / parallèle
+ * ------------------------------------------------------------------ */
+let assoc = 'serie';
+let values = ['1k', '2.2k', '470'];
+
+function setAssoc(a) {
+  assoc = a;
+  document.getElementById('t-ser').classList.toggle('active', a === 'serie');
+  document.getElementById('t-par').classList.toggle('active', a === 'parallele');
+  computeEq();
+}
+function addResistor() { values.push(''); renderResistors(); }
+function resetResistors() { values = ['1k', '2.2k', '470']; renderResistors(); }
+function removeResistor(i) { values.splice(i, 1); renderResistors(); }
+function onResistorChange(i, v) { values[i] = v; computeEq(); }
+
+function renderResistors() {
+  document.getElementById('rlist').innerHTML = values.map((v, i) => `
+    <div class="rrow">
+      <span class="idx">R${i + 1}</span>
+      <input type="text" value="${v}" placeholder="Ex: 4.7k" oninput="onResistorChange(${i}, this.value)">
+      <button class="ghost mini" onclick="removeResistor(${i})" title="Supprimer" ${values.length <= 1 ? 'disabled' : ''}>✕</button>
+    </div>`).join('');
+  computeEq();
+}
+
+function computeEq() {
+  const parsed = values.map(parseOhm);
+  const errEl = document.getElementById('eqErr');
+  const valid = parsed.filter(v => isFinite(v) && v > 0);
+  const bad = parsed.some((v, i) => values[i].trim() !== '' && (!isFinite(v) || v <= 0));
+
+  errEl.textContent = bad ? 'Certaines valeurs sont invalides et ont été ignorées.' : '';
+  document.getElementById('eqCount').textContent = valid.length;
+
+  if (!valid.length) {
+    document.getElementById('eqValue').textContent = '—';
+    document.getElementById('eqFormula').textContent = '';
+    document.getElementById('eqE24').textContent = '—';
+    document.getElementById('eqHint').textContent = '';
+    return;
+  }
+
+  let eq, formula;
+  if (assoc === 'serie') {
+    eq = valid.reduce((a, b) => a + b, 0);
+    formula = 'Req = ' + valid.map(fmtOhm).join(' + ') + ' = ' + fmtOhm(eq);
+  } else {
+    const inv = valid.reduce((a, b) => a + 1 / b, 0);
+    eq = 1 / inv;
+    formula = '1/Req = ' + valid.map(v => `1/${fmtOhm(v)}`).join(' + ') + '  →  Req = ' + fmtOhm(eq);
+  }
+
+  document.getElementById('eqValue').textContent = fmtOhm(eq);
+  document.getElementById('eqFormula').textContent = formula;
+  document.getElementById('eqE24').textContent = fmtOhm(nearestE24(eq));
+
+  const mn = Math.min(...valid), mx = Math.max(...valid);
+  document.getElementById('eqHint').innerHTML = assoc === 'serie'
+    ? `En série, la résistance équivalente est toujours <strong>supérieure à la plus grande</strong> (${fmtOhm(mx)}) : les résistances s'ajoutent.`
+    : `En parallèle, elle est toujours <strong>inférieure à la plus petite</strong> (${fmtOhm(mn)}) : chaque branche ajoute un chemin au courant.`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Table de référence
+ * ------------------------------------------------------------------ */
+function buildRefTable() {
+  const rows = COLORS.map(c => `
+    <tr>
+      <td><span class="sw" style="background:${c.hex}"></span>${c.name}</td>
+      <td class="n">${c.digit === null ? '—' : c.digit}</td>
+      <td class="n">×${c.mult >= 1 ? c.mult.toLocaleString('fr-FR') : c.mult}</td>
+      <td class="n">${c.tol === null ? '—' : '±' + c.tol + ' %'}</td>
+      <td class="n">${c.tc === null ? '—' : c.tc + ' ppm/°C'}</td>
+    </tr>`).join('');
+  document.getElementById('refTable').innerHTML =
+    '<tr><th>Couleur</th><th>Chiffre</th><th>Multiplicateur</th><th>Tolérance</th><th>Coeff. temp.</th></tr>' + rows;
+}
+
+buildBandSelects();
+buildTolSelect();
+buildRefTable();
+renderResistors();
+decode();
+</script>

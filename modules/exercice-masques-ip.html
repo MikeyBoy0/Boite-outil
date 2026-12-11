@@ -1,0 +1,111 @@
+<!--
+title: Exercice — Calcul de sous-réseaux
+category: exercice
+description: Problèmes de découpage IPv4 générés aléatoirement, avec correction immédiate.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:20px; background:var(--bg); color:var(--text); font-family:'Segoe UI',Arial,sans-serif; }
+  h2{ margin-top:0; font-size:18px; }
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:16px; }
+  .question{ font-size:15px; margin-bottom:14px; }
+  .fields{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:14px; }
+  .field label{ display:block; font-size:11.5px; color:var(--text-dim); text-transform:uppercase; margin-bottom:4px; }
+  input{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:6px; font-family:'Consolas',monospace; }
+  button{ background:var(--amber); border:none; color:#0c1420; font-weight:600; padding:9px 18px; border-radius:6px; cursor:pointer; }
+  button.secondary{ background:transparent; border:1px solid var(--line); color:var(--text); margin-left:8px; }
+  .feedback{ margin-top:14px; padding:10px 14px; border-radius:6px; font-size:13.5px; display:none; }
+  .feedback.correct{ background:rgba(52,209,122,0.12); border:1px solid var(--green); color:var(--green); }
+  .feedback.incorrect{ background:rgba(229,88,107,0.12); border:1px solid var(--red); color:var(--red); }
+  .score{ font-family:'Consolas',monospace; color:var(--text-dim); font-size:13px; margin-bottom:10px; }
+</style>
+
+<h2>📐 Exercice — Calcul de sous-réseaux</h2>
+<div class="score">Score : <span id="score">0</span> / <span id="total">0</span></div>
+
+<div class="panel">
+  <div class="question" id="questionText"></div>
+  <div class="fields">
+    <div class="field"><label>Adresse réseau</label><input type="text" id="ansNetwork" placeholder="ex: 192.168.1.0"></div>
+    <div class="field"><label>Masque (CIDR, ex: 26)</label><input type="text" id="ansCidr" placeholder="ex: 26"></div>
+    <div class="field"><label>Première adresse utilisable</label><input type="text" id="ansFirst" placeholder="ex: 192.168.1.1"></div>
+    <div class="field"><label>Dernière adresse utilisable</label><input type="text" id="ansLast" placeholder="ex: 192.168.1.62"></div>
+  </div>
+  <button onclick="checkAnswer()">Vérifier</button>
+  <button class="secondary" onclick="newQuestion()">Nouvelle question</button>
+  <div id="feedback" class="feedback"></div>
+</div>
+
+<script>
+let current = {};
+let score = 0, total = 0;
+
+function ipToInt(ip) {
+  const p = ip.split('.').map(Number);
+  return ((p[0]<<24)|(p[1]<<16)|(p[2]<<8)|p[3]) >>> 0;
+}
+function intToIp(i) {
+  return [(i>>>24)&255,(i>>>16)&255,(i>>>8)&255,i&255].join('.');
+}
+function randomBaseNetwork() {
+  const octets = [
+    [10, 172, 192][Math.floor(Math.random()*3)],
+    Math.floor(Math.random()*255),
+    Math.floor(Math.random()*255),
+    0
+  ];
+  return octets.join('.');
+}
+
+function newQuestion() {
+  const baseIp = randomBaseNetwork();
+  const baseCidr = 24;
+  const subnetCounts = [2, 4, 8];
+  const count = subnetCounts[Math.floor(Math.random()*subnetCounts.length)];
+  const bits = Math.ceil(Math.log2(count));
+  const newCidr = baseCidr + bits;
+  const index = Math.floor(Math.random() * count);
+
+  const baseInt = ipToInt(baseIp) & (0xFFFFFFFF << (32-baseCidr)) >>> 0;
+  const blockSize = Math.pow(2, 32-newCidr);
+  const networkInt = (baseInt + index * blockSize) >>> 0;
+  const mask = (0xFFFFFFFF << (32-newCidr)) >>> 0;
+  const broadcastInt = (networkInt | (~mask >>> 0)) >>> 0;
+
+  current = {
+    network: intToIp(networkInt), cidr: newCidr,
+    first: intToIp(networkInt+1), last: intToIp(broadcastInt-1),
+  };
+
+  document.getElementById('questionText').innerHTML =
+    `Le réseau <code>${baseIp}/${baseCidr}</code> a été découpé en <b>${count}</b> sous-réseaux égaux. ` +
+    `Donnez les caractéristiques du sous-réseau n°<b>${index+1}</b> (en partant de 1).`;
+  ['ansNetwork','ansCidr','ansFirst','ansLast'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('feedback').style.display = 'none';
+}
+
+function checkAnswer() {
+  const network = document.getElementById('ansNetwork').value.trim();
+  const cidr = document.getElementById('ansCidr').value.trim().replace('/','');
+  const first = document.getElementById('ansFirst').value.trim();
+  const last = document.getElementById('ansLast').value.trim();
+
+  const isCorrect = network === current.network && cidr === String(current.cidr) &&
+                     first === current.first && last === current.last;
+
+  total++;
+  if (isCorrect) score++;
+  document.getElementById('score').textContent = score;
+  document.getElementById('total').textContent = total;
+
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'block';
+  fb.className = 'feedback ' + (isCorrect ? 'correct' : 'incorrect');
+  fb.innerHTML = isCorrect
+    ? '✅ Correct !'
+    : `❌ Incorrect. Réponse attendue : réseau <code>${current.network}/${current.cidr}</code>, ` +
+      `plage <code>${current.first}</code> à <code>${current.last}</code>.`;
+}
+
+newQuestion();
+</script>

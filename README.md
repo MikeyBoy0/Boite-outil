@@ -1,0 +1,103 @@
+# Boîte à outils
+
+Application **portable pour Windows** qui regroupe des modules HTML : outils réseau et
+système, exercices et petits jeux, dans une interface avec menu, recherche et thèmes.
+Elle fonctionne hors ligne, sans installation ni droits administrateur.
+
+Les modules suivent le même format que ceux de la plateforme ASRC : un module écrit pour
+l'une marche dans l'autre.
+
+## Télécharger et lancer
+
+1. Dans [Releases](https://github.com/MikeyBoy0/Boite-outil/releases), téléchargez
+   `Boite-a-outils-<version>-win-x64.zip`.
+2. Décompressez-le où vous voulez (bureau, clé USB…).
+3. Lancez `Boite a outils.exe`.
+
+Les réglages (thème, taille de la fenêtre) sont rangés dans le dossier `donnees/`, à côté
+de l'exe : supprimer le dossier décompressé suffit pour tout effacer.
+
+Sans Windows, ou pour un essai rapide, `Boite-a-outils-navigateur.html` (également dans
+Releases) contient la même interface et tous les modules dans un seul fichier à ouvrir
+dans un navigateur.
+
+## Modules inclus
+
+| Outils | Exercices | Jeux |
+|---|---|---|
+| 📟 Aide-mémoire de commandes (Linux, CMD, PowerShell, Cisco, Git, Docker) | 📐 Calcul de sous-réseaux | 💣 Démineur |
+| 🧠 Calculateur de masque avancé (calculs détaillés, VLSM, agrégation) | 🕸️ Les 7 couches OSI | 🐍 Snake |
+| 🧮 Calculateur de sous-réseaux IPv4 | ⌨️ Trouver la bonne commande | 🔢 Sudoku |
+| 🔣 Convertisseur binaire · hexa · octal · ASCII | 🎯 Mots de passe | 🧱 Tetris |
+| 🔢 Convertisseur de valeurs & générateur de codes | 🎚️ Résistances | |
+| 🔌 Éditeur de schéma électrique | | |
+| 🖧 Éditeur de topologie réseau | | |
+| 🔐 Générateur et analyseur de mots de passe | | |
+| 🧅 Modèle OSI interactif | | |
+| 📈 Oscilloscope virtuel & générateur de signaux | | |
+| 📦 Paquets Linux — infos et commandes | | |
+| 🎚️ Résistances — code couleur et associations | | |
+| Tableau blanc | | |
+
+## Ajouter un module
+
+Déposez son fichier `.html` dans le dossier `modules/` à côté de l'exe, glissez-le sur la
+fenêtre, ou cliquez sur « Ajouter un module ». Il apparaît aussitôt dans le menu, sans
+refabriquer l'application.
+
+Un module est un fragment HTML (pas de `<html>`, `<head>` ni `<body>`) qui commence par un
+en-tête :
+
+```html
+<!--
+title: Nom du module
+category: outil            (outil, exercice ou jeu)
+description: Une phrase qui s'affiche sur la page d'accueil et sert à la recherche.
+-->
+<style> … </style>
+<h2>🧰 Nom du module</h2>
+…
+<script> … </script>
+```
+
+Pour suivre le thème choisi (sombre, OLED, clair et 13 couleurs d'accent), utilisez les
+variables CSS fournies au lieu de couleurs fixes : `--bg`, `--bg-panel`, `--bg-panel-2`,
+`--line`, `--text`, `--text-dim`, `--amber` (accent), `--teal`, `--green`, `--red`,
+`--mono`, `--sans`.
+
+Chaque module s'exécute dans un cadre isolé : il n'a pas accès au réseau, ni à
+`localStorage`, ni aux autres modules.
+
+## Fabriquer l'application
+
+Il faut [Node.js](https://nodejs.org/) 20 ou plus récent.
+
+```powershell
+npm install        # une seule fois
+npm start          # lancer en développement (lit le dossier modules/)
+npm run dist       # produire dist/Boite-a-outils/ et le .zip
+```
+
+`npm run dist` copie le dossier `modules/` dans l'application portable. Pour prendre les
+modules ailleurs : `$env:BAO_MODULES = "C:\chemin\vers\modules"`.
+
+| Fichier | Rôle |
+|---|---|
+| `modules/` | les modules (un fichier `.html` chacun) |
+| `src/` | interface (menu, recherche, thèmes), assemblée en un seul `www/index.html` |
+| `lib/parse-module.js` | lecture de l'en-tête `title / category / description` d'un module |
+| `main.js`, `preload.js` | Electron : fenêtre, dossier `modules/`, import, raccourcis |
+| `scripts/build.js` | assemble `www/index.html` (modules intégrés pour la version navigateur) |
+| `scripts/package.js` | range le dossier portable, ajoute `modules/` et le LISEZ-MOI, crée le zip |
+| `scripts/make-icon.js` | régénère `assets/icon.png` depuis `assets/icon.svg` (`npm run icon`) |
+
+## Raccourcis
+
+| Touche | Action |
+|---|---|
+| `Ctrl K` ou `/` | rechercher un module |
+| `Ctrl B` | afficher ou masquer le menu |
+| `F5` | recharger le module |
+| `F11` | plein écran |
+| `Ctrl +` / `Ctrl -` / `Ctrl 0` | zoom |
+| `Alt ←` / `Alt →` | module précédent / suivant dans l'historique |

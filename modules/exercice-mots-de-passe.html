@@ -1,0 +1,609 @@
+<!--
+title: Exercices — mots de passe
+category: exercice
+description: Défis pratiques sur la robustesse des mots de passe : viser un temps de cassage, respecter des contraintes imposées, diagnostiquer les faiblesses, classer des mots de passe aléatoires en faible ou fort.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .bar{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .score{ font-family:var(--mono); font-size:13px; color:var(--text-dim); }
+  .score strong{ color:var(--amber); font-size:15px; }
+
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tab{ padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text-dim);
+        font-size:13px; font-weight:600; cursor:pointer; }
+  .tab.active{ background:var(--amber); color:#0c1420; border-color:var(--amber); }
+
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  .caption{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); margin-bottom:10px; }
+  .prompt{ font-size:15px; font-weight:600; line-height:1.5; margin-bottom:4px; }
+  .prompt em{ color:var(--amber); font-style:normal; }
+  .hint{ font-size:12.5px; color:var(--text-dim); line-height:1.55; margin-top:8px; }
+
+  input[type=text]{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
+                    padding:12px 14px; border-radius:8px; font-size:16px; font-family:var(--mono); margin-top:14px; }
+  button{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:10px 20px;
+          border-radius:8px; cursor:pointer; font-size:14px; }
+  button:hover{ opacity:.88; }
+  button.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  button:disabled{ opacity:.45; cursor:default; }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+
+  .live{ margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .gauge{ height:10px; background:var(--bg); border:1px solid var(--line); border-radius:99px; position:relative; overflow:hidden; margin:10px 0 6px; }
+  .gauge .zone{ position:absolute; top:0; bottom:0; background:var(--green); opacity:.30; }
+  .gauge .cursor{ position:absolute; top:-3px; bottom:-3px; width:3px; background:var(--amber); border-radius:2px; transition:left .18s; }
+  .readout{ font-family:var(--mono); font-size:13px; }
+  .readout b{ color:var(--teal); }
+
+  ul.reqs{ list-style:none; margin:12px 0 0; padding:0; }
+  ul.reqs li{ font-size:13.5px; padding:5px 0 5px 24px; position:relative; }
+  ul.reqs li::before{ position:absolute; left:0; font-weight:700; }
+  ul.reqs li.ok::before{ content:'✓'; color:var(--green); }
+  ul.reqs li.ko::before{ content:'○'; color:var(--text-dim); }
+  ul.reqs li.ok{ color:var(--text); }
+  ul.reqs li.ko{ color:var(--text-dim); }
+
+  .choice{ border:1px solid var(--line); border-radius:8px; padding:11px 14px; margin-bottom:8px; cursor:pointer; font-size:13.5px; }
+  .choice:hover{ border-color:var(--amber); }
+  .choice.sel{ border-color:var(--amber); background:var(--bg-panel-2); }
+  .choice.good{ border-color:var(--green); color:var(--green); }
+  .choice.bad{ border-color:var(--red); color:var(--red); }
+
+  .verdict{ margin-top:14px; padding:12px 16px; border-radius:8px; font-size:13.5px; line-height:1.55; display:none; }
+  .verdict.win{ display:block; border:1px solid var(--green); color:var(--green); }
+  .verdict.lose{ display:block; border:1px solid var(--red); color:var(--red); }
+  .verdict .why{ color:var(--text-dim); margin-top:6px; display:block; }
+  .pw{ font-family:var(--mono); color:var(--teal); word-break:break-all; }
+
+  .verdict-choices{ display:flex; gap:12px; flex-wrap:wrap; }
+  .bigchoice{ flex:1; min-width:130px; padding:16px 18px; font-size:15px; font-weight:700;
+              border-radius:10px; border:1px solid var(--line); background:var(--bg-panel-2); color:var(--text);
+              cursor:pointer; }
+  .bigchoice:hover{ border-color:var(--amber); }
+  .bigchoice.sel{ border-color:var(--amber); background:var(--amber); color:#0c1420; }
+  .bigchoice.good{ border-color:var(--green); color:var(--green); background:transparent; }
+  .bigchoice.bad{ border-color:var(--red); color:var(--red); background:transparent; }
+</style>
+
+<h2>🎯 Exercices — mots de passe</h2>
+
+<div class="bar">
+  <div class="tabs">
+    <button class="tab active" data-k="cible"      onclick="setKind('cible')">Viser un temps de cassage</button>
+    <button class="tab" data-k="contraintes" onclick="setKind('contraintes')">Respecter des contraintes</button>
+    <button class="tab" data-k="diagnostic"  onclick="setKind('diagnostic')">Diagnostiquer</button>
+    <button class="tab" data-k="classer"     onclick="setKind('classer')">Faible ou fort ?</button>
+  </div>
+  <div class="score">Réussis : <strong id="sOk">0</strong> / <span id="sTot">0</span> · série : <strong id="sStreak">0</strong></div>
+</div>
+
+<div class="panel">
+  <div class="caption" id="cap">Défi</div>
+  <div class="prompt" id="prompt">—</div>
+  <div class="hint" id="hint"></div>
+
+  <!-- saisie (défis "cible" et "contraintes") -->
+  <div id="inputZone">
+    <input type="text" id="answer" placeholder="Composez votre mot de passe…" autocomplete="off" spellcheck="false" oninput="onType()">
+    <ul class="reqs" id="reqs"></ul>
+    <div class="live" id="liveZone">
+      <div class="readout" id="readout">—</div>
+      <div class="gauge"><div class="zone" id="gz"></div><div class="cursor" id="gc" style="left:0"></div></div>
+      <div class="readout" style="color:var(--text-dim); font-size:11.5px;" id="gscale"></div>
+    </div>
+  </div>
+
+  <!-- QCM (défi "diagnostic") -->
+  <div id="qcmZone" style="display:none;">
+    <div class="prompt" style="margin:14px 0 10px;"><span class="pw" id="diagPw"></span></div>
+    <div id="choices"></div>
+  </div>
+
+  <!-- Classement faible / fort (défi "classer") -->
+  <div id="classerZone" style="display:none;">
+    <div class="prompt" style="margin:16px 0 12px; text-align:center;">
+      <span class="pw" id="classPw" style="font-size:19px;"></span>
+    </div>
+    <div class="verdict-choices">
+      <button class="bigchoice weak" id="btnWeak" onclick="pickClass('faible')">🔓 Faible</button>
+      <button class="bigchoice strong" id="btnStrong" onclick="pickClass('fort')">🔒 Fort</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="btnCheck" onclick="check()">Valider</button>
+    <button class="ghost" id="btnNext" onclick="nextChallenge()">Défi suivant →</button>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+</div>
+
+<script>
+/* ==================================================================
+ * Moteur d'estimation — IDENTIQUE à celui du module « Générateur et
+ * analyseur de mots de passe », volontairement recopié : un module est
+ * une iframe sandboxée autonome, il ne peut rien importer du site.
+ * Toute correction faite ici doit être reportée là-bas (et inversement),
+ * sinon le même mot de passe serait noté différemment dans les deux
+ * modules, ce qui serait déroutant pour l'apprenant.
+ * ================================================================== */
+function randInt(n) {
+  const limit = Math.floor(0xFFFFFFFF / n) * n;
+  const buf = new Uint32Array(1);
+  let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+  return v % n;
+}
+function pick(arr) { return arr[randInt(arr.length)]; }
+
+const WORDS = ('arbre,maison,soleil,riviere,montagne,nuage,pierre,sable,foret,prairie,' +
+'orage,neige,brume,racine,feuille,branche,graine,fleur,epine,mousse,' +
+'renard,belette,corbeau,faucon,hibou,heron,cygne,truite,brochet,carpe,' +
+'chevre,mouton,sanglier,cerf,biche,lievre,taupe,herisson,loutre,castor,' +
+'abeille,fourmi,libellule,papillon,criquet,araignee,escargot,lombric,' +
+'marteau,scie,pince,clou,vis,echelle,brouette,pelle,rateau,corde,' +
+'moulin,forge,atelier,grenier,cellier,puits,fontaine,pont,sentier,clairiere,' +
+'lampe,bougie,braise,cendre,fumee,flamme,charbon,silex,torche,foyer,' +
+'cuivre,etain,plomb,fer,acier,bronze,argile,ardoise,granit,marbre,' +
+'farine,levain,miel,beurre,fromage,pomme,poire,prune,cerise,noisette,' +
+'chataigne,amande,raisin,figue,courge,navet,poireau,carotte,oignon,persil,' +
+'thym,laurier,romarin,sauge,menthe,basilic,cumin,poivre,' +
+'bateau,voile,rame,ancre,quai,phare,digue,maree,ecume,varech,' +
+'nord,sud,est,ouest,boussole,carte,repere,detour,virage,carrefour,' +
+'matin,midi,soir,aube,crepuscule,minuit,saison,hiver,printemps,automne,' +
+'lundi,mardi,mercredi,jeudi,vendredi,samedi,dimanche,semaine,mois,annee,' +
+'livre,page,encre,plume,cahier,dessin,couleur,pinceau,cadre,portrait,' +
+'musique,tambour,flute,violon,archet,note,rythme,chanson,refrain,fanfare,' +
+'village,hameau,ferme,clocher,muret,haie,verger,potager,etable,grange,' +
+'route,chemin,ruelle,place,marche,echoppe,auberge,relais,halte,gite,' +
+'lettre,message,parole,histoire,conte,legende,proverbe,enigme,secret,indice,' +
+'clef,serrure,coffre,tiroir,armoire,etagere,panier,sacoche,bocal,flacon,' +
+'verre,assiette,cuillere,fourchette,couteau,marmite,poele,tamis,entonnoir,louche,' +
+'toile,laine,coton,fil,aiguille,bouton,ruban,ourlet,manteau,echarpe,' +
+'sourire,courage,patience,memoire,silence,repos,voyage,retour,depart,rencontre,' +
+'ombre,lumiere,reflet,miroir,echo,murmure,souffle,frisson,elan,equilibre').split(',');
+
+const COMMON = ['123456','password','123456789','12345678','12345','qwerty','azerty','abc123',
+  'motdepasse','111111','1234567','soleil','iloveyou','admin','welcome','monkey','login',
+  'starwars','dragon','passw0rd','master','hello','freedom','whatever','qazwsx','trustno1',
+  'bonjour','doudou','chouchou','loulou','camille','nicolas','marseille','liverpool','football',
+  'azertyuiop','qwertyuiop','1234567890','000000','654321','superman','batman','pokemon'];
+
+const SEQUENCES = ['abcdefghijklmnopqrstuvwxyz', '0123456789',
+                   'azertyuiop', 'qwertyuiop', 'qsdfghjklm', 'asdfghjkl', 'wxcvbn', 'zxcvbnm'];
+const LEET = { '4':'a','@':'a','8':'b','(':'c','3':'e','6':'g','1':'l','!':'i','0':'o','5':'s','$':'s','7':'t','2':'z' };
+const unleet = s => [...s.toLowerCase()].map(c => LEET[c] || c).join('');
+
+function poolSize(pw) {
+  let p = 0;
+  if (/[a-z]/.test(pw)) p += 26;
+  if (/[A-Z]/.test(pw)) p += 26;
+  if (/[0-9]/.test(pw)) p += 10;
+  if (/[^a-zA-Z0-9]/.test(pw)) p += 33;
+  return p || 1;
+}
+function longestSequenceRun(pw) {
+  const low = pw.toLowerCase();
+  let best = 0;
+  for (const seq of SEQUENCES) {
+    for (const s of [seq, [...seq].reverse().join('')]) {
+      for (let i = 0; i < low.length; i++) {
+        for (let len = 3; i + len <= low.length; len++) {
+          if (s.includes(low.slice(i, i + len))) best = Math.max(best, len); else break;
+        }
+      }
+    }
+  }
+  return best;
+}
+function analyzePassword(pw) {
+  const notes = [];
+  if (!pw) return { bits: 0, notes };
+  let bits = Math.log2(poolSize(pw)) * pw.length;
+  const low = pw.toLowerCase(), flat = unleet(pw);
+
+  const idx = COMMON.findIndex(c => c === low || c === flat);
+  if (idx >= 0) { notes.push('mot de passe parmi les plus courants'); return { bits: Math.log2(idx + 1) + 1, notes }; }
+  const contains = COMMON.find(c => c.length >= 5 && (low.includes(c) || flat.includes(c)));
+  if (contains) { bits -= Math.log2(poolSize(pw)) * contains.length * 0.75; notes.push(`contient « ${contains} »`); }
+  const w = WORDS.find(x => x.length >= 5 && flat.includes(x));
+  if (w && !contains) { bits -= Math.log2(poolSize(pw)) * w.length * 0.5; notes.push(`contient le mot « ${w} »`); }
+  if (flat !== low) { bits -= 2; notes.push('substitutions l33t'); }
+  const run = longestSequenceRun(pw);
+  if (run >= 3) { bits -= run * 2; notes.push(`suite de ${run} caractères`); }
+  if (/(.)\1{2,}/.test(pw)) { bits -= 4; notes.push('caractère répété 3× ou plus'); }
+  const half = pw.slice(0, Math.floor(pw.length / 2));
+  if (half.length >= 2 && pw === half.repeat(2)) { bits /= 2; notes.push('motif répété deux fois'); }
+  if (/(19|20)\d{2}/.test(pw)) { bits -= 6; notes.push('contient une année'); }
+  if (/^[A-Z][^A-Z]*$/.test(pw)) { bits -= 1; notes.push('majuscule seulement en tête'); }
+  if (/^[^0-9]+[0-9]{1,4}$/.test(pw)) { bits -= 2; notes.push('chiffres seulement à la fin'); }
+  return { bits: Math.max(bits, 0), notes };
+}
+const GPU = 1e11;
+const crackSeconds = (bits, gps) => Math.pow(2, bits) / 2 / gps;
+const bitsForSeconds = (sec, gps) => Math.log2(sec * gps * 2);
+
+function humanTime(sec) {
+  if (!isFinite(sec)) return 'éternité';
+  if (sec < 1e-3) return 'instantané';
+  if (sec < 1) return "moins d'une seconde";
+  const units = [['seconde',1],['minute',60],['heure',3600],['jour',86400],
+                 ['mois',2629800],['an',31557600],['millénaire',31557600e3]];
+  let best = units[0];
+  for (const u of units) if (sec >= u[1]) best = u;
+  const v = sec / best[1];
+  if (best[0] === 'millénaire' && v > 1e6) return v.toExponential(1).replace('e+',' × 10^') + ' millénaires';
+  const n = v >= 100 ? Math.round(v) : parseFloat(v.toPrecision(2));
+  const plural = n >= 2 ? (best[0] === 'mois' ? 'mois' : best[0] + 's') : best[0];
+  return `${n.toLocaleString('fr-FR')} ${plural}`;
+}
+
+/* ==================================================================
+ * Défis
+ * ================================================================== */
+const YEAR = 31557600;
+
+/* Fourchettes de temps visées. Le rapport haut/bas est toujours ≥ 4
+ * (soit ≥ 2 bits de marge) : avec un alphabet discret, chaque caractère
+ * ajouté vaut déjà 4 à 6,5 bits, donc une fourchette plus étroite serait
+ * souvent impossible à atteindre et l'exercice deviendrait frustrant.
+ * La jauge en direct sert à converger par essais successifs. */
+const TARGETS = [
+  { lo: 20 * YEAR,      hi: 100 * YEAR,      txt: 'entre 20 et 100 ans' },
+  { lo: 1 * YEAR,       hi: 10 * YEAR,       txt: 'entre 1 et 10 ans' },
+  { lo: 30 * 86400,     hi: 1 * YEAR,        txt: 'entre 1 mois et 1 an' },
+  { lo: 3600,           hi: 7 * 86400,       txt: 'entre 1 heure et 1 semaine' },
+  { lo: 500 * YEAR,     hi: 5000 * YEAR,     txt: 'entre 500 et 5 000 ans' },
+  { lo: 1e5 * YEAR,     hi: 1e7 * YEAR,      txt: 'entre 100 000 et 10 millions d\'années' },
+  { lo: 60,             hi: 3600,            txt: 'entre 1 minute et 1 heure' },
+];
+
+const CONSTRAINTS = [
+  { txt: 'au moins 16 caractères',                       test: p => p.length >= 16 },
+  { txt: 'au moins 12 caractères',                       test: p => p.length >= 12 },
+  { txt: 'exactement 3 chiffres',                        test: p => (p.match(/[0-9]/g) || []).length === 3 },
+  { txt: 'exactement 2 symboles',                        test: p => (p.match(/[^a-zA-Z0-9]/g) || []).length === 2 },
+  { txt: 'au moins 2 majuscules',                        test: p => (p.match(/[A-Z]/g) || []).length >= 2 },
+  { txt: 'aucun chiffre',                                test: p => !/[0-9]/.test(p) },
+  { txt: 'aucun symbole',                                test: p => !/[^a-zA-Z0-9]/.test(p) },
+  { txt: 'aucun caractère répété (tous différents)',     test: p => new Set(p).size === p.length },
+  { txt: 'aucune suite de 3 caractères (abc, 123, azer…)', test: p => longestSequenceRun(p) < 3 },
+  { txt: 'ne commence pas par une majuscule',            test: p => !/^[A-Z]/.test(p) },
+  { txt: 'ne se termine pas par un chiffre',             test: p => !/[0-9]$/.test(p) },
+  { txt: 'aucun mot courant du dictionnaire',            test: p => !WORDS.some(w => w.length >= 5 && unleet(p).includes(w)) },
+  { txt: 'contient au moins un espace',                  test: p => /\s/.test(p) },
+  { txt: 'commence et finit par un symbole',             test: p => /^[^a-zA-Z0-9]/.test(p) && /[^a-zA-Z0-9]$/.test(p) },
+  { txt: 'alterne strictement lettre / chiffre',         test: p => /^([a-zA-Z][0-9])+[a-zA-Z]?$/.test(p) || /^([0-9][a-zA-Z])+[0-9]?$/.test(p) },
+];
+
+/* Le défi « contraintes » impose toujours en plus un seuil de robustesse :
+ * sans lui, « aucun chiffre + aucun symbole » se satisferait avec « abcdefghijkl ». */
+const MIN_BITS_CONSTRAINTS = 60;
+
+/* ------------------------------------------------------------------
+ * Solveur : tirer 3 ou 4 contraintes au hasard produit régulièrement des
+ * combinaisons impossibles (« aucun symbole » + « commence et finit par un
+ * symbole », « aucun chiffre » + « alterne lettre/chiffre », ou encore
+ * « exactement 3 chiffres » + « alterne » + le plancher d'entropie).
+ * Plutôt que de maintenir à la main une matrice d'incompatibilités —
+ * fragile, et à refaire à chaque contrainte ajoutée — on vérifie
+ * empiriquement qu'au moins une solution existe, en essayant de la
+ * construire. Un tirage insoluble est simplement rejeté et rejoué.
+ *
+ * Bonus : la solution trouvée sert d'exemple affiché à l'apprenant qui
+ * sèche.
+ * ------------------------------------------------------------------ */
+const LOWER = 'abcdefghijklmnopqrstuvwxyz', UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const DIGIT = '0123456789', SYM = '!@#$%^&*()-_=+[]{};:,.?/';
+
+function randStr(pool, len) {
+  let s = '';
+  for (let i = 0; i < len; i++) s += pick(pool);
+  return s;
+}
+function randDistinct(pool, len) {
+  const p = [...pool];
+  let s = '';
+  for (let i = 0; i < len && p.length; i++) s += p.splice(randInt(p.length), 1)[0];
+  return s;
+}
+
+/** Familles de candidats : chacune vise une forme de contrainte particulière. */
+function* candidates() {
+  const pools = [LOWER + UPPER, LOWER + UPPER + DIGIT, LOWER + UPPER + SYM,
+                 LOWER + UPPER + DIGIT + SYM, LOWER + DIGIT];
+  for (let round = 0; round < 240; round++) {
+    const len = 12 + randInt(15);            // 12 → 26
+    const pool = pick(pools);
+    yield randStr(pool, len);                                            // libre
+    yield randDistinct(pool, Math.min(len, pool.length));                // tous distincts
+    yield randStr(LOWER + UPPER, len - 3) + randStr(DIGIT, 3);           // exactement 3 chiffres
+    yield randStr(DIGIT, 3) + randStr(LOWER + UPPER, len - 3);
+    yield pick(SYM) + randStr(LOWER + UPPER + DIGIT, len - 2) + pick(SYM); // encadré de symboles
+    yield randStr(LOWER + UPPER, len - 2) + pick(SYM) + pick(SYM);       // exactement 2 symboles
+    {                                                                     // alternance lettre/chiffre
+      let s = '';
+      for (let i = 0; i < len; i++) s += (i % 2 === 0) ? pick(LOWER + UPPER) : pick(DIGIT);
+      yield s;
+    }
+    {                                                                     // avec espace
+      const a = randStr(LOWER + UPPER, Math.ceil(len / 2));
+      const b = randStr(LOWER + UPPER + DIGIT, Math.floor(len / 2));
+      yield a + ' ' + b;
+    }
+  }
+}
+
+function satisfies(pw, reqs) {
+  return pw.length > 0 && reqs.every(r => r.test(pw)) &&
+         analyzePassword(pw).bits >= MIN_BITS_CONSTRAINTS;
+}
+
+/** Retourne un mot de passe valide pour `reqs`, ou null si aucun n'a été trouvé. */
+function findSolution(reqs) {
+  for (const c of candidates()) if (satisfies(c, reqs)) return c;
+  return null;
+}
+
+const DIAGNOSTICS = [
+  { pw: 'Marseille2024!',
+    flaws: ['Contient un mot courant (nom de ville)', 'Contient une année', 'Majuscule uniquement en première position'],
+    ok:    ['Longueur supérieure à 20 caractères', 'Aucun symbole'] },
+  { pw: 'P@ssw0rd',
+    flaws: ['Repose sur un mot de passe archi-courant', 'Les substitutions @ et 0 sont automatiquement testées', 'Moins de 12 caractères'],
+    ok:    ['Aucune majuscule', 'Constitué de mots tirés au hasard'] },
+  { pw: 'azertyuiop',
+    flaws: ['Suite de touches voisines du clavier', 'Un seul type de caractère', 'Figure dans les listes de mots de passe courants'],
+    ok:    ['Contient des chiffres', 'Plus de 16 caractères'] },
+  { pw: 'Julie1985Julie1985',
+    flaws: ['Motif répété deux fois : la longueur réelle est moitié moindre', 'Contient une année', 'Contient un prénom'],
+    ok:    ['Contient des symboles', 'Généré aléatoirement'] },
+  { pw: 'Chien!!!',
+    flaws: ['Moins de 12 caractères', 'Caractère répété trois fois', 'Contient un mot courant'],
+    ok:    ['Aucune majuscule', 'Contient des chiffres'] },
+];
+
+/* ==================================================================
+ * Défi « Faible ou fort ? » : on tire un mot de passe aléatoire, soit
+ * clairement solide (aléatoire, long, jeu de caractères large), soit
+ * clairement faible (mot courant, mot du dictionnaire + suffixe, suite
+ * clavier, trop court, motif répété). L'apprenant doit le classer ; la
+ * vérité est donnée par le même moteur d'entropie que le reste du module.
+ * ================================================================== */
+const BITS_STRONG = 50;   // seuil de séparation faible / fort (bits d'entropie)
+
+function genStrong() {
+  const pool = LOWER + UPPER + DIGIT + SYM;
+  for (let a = 0; a < 200; a++) {
+    const s = randStr(pool, 14 + randInt(7));          // 14 → 20 caractères
+    if (analyzePassword(s).bits >= 65) return s;
+  }
+  return randStr(pool, 20);
+}
+function genWeak() {
+  for (let a = 0; a < 200; a++) {
+    const r = randInt(6);
+    let s;
+    if (r === 0) s = pick(COMMON);                                    // archi-courant
+    else if (r === 1) s = pick(COMMON) + pick(['1', '12', '123', '!', '2024', '2023']);
+    else if (r === 2) {                                               // mot + suffixe
+      const w = pick(WORDS);
+      s = w.charAt(0).toUpperCase() + w.slice(1) + pick(['', '1', '12', '123', '!', '7', '2020']);
+    }
+    else if (r === 3) s = randStr(LOWER, 5 + randInt(3));             // trop court (5–7)
+    else if (r === 4) s = pick(SEQUENCES).slice(0, 6 + randInt(3));   // suite clavier
+    else { const w = pick(WORDS); s = w + w; }                       // motif répété
+    if (s && analyzePassword(s).bits < 38) return s;
+  }
+  return pick(COMMON);
+}
+
+/* ------------------------------------------------------------------ */
+let kind = 'cible';
+let cur = null;
+let answered = false;
+let stats = { ok: 0, total: 0, streak: 0 };
+
+const $ = id => document.getElementById(id);
+
+function setKind(k) {
+  kind = k;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.k === k));
+  nextChallenge();
+}
+
+function nextChallenge() {
+  answered = false;
+  $('verdict').className = 'verdict';
+  $('verdict').innerHTML = '';
+  $('btnCheck').disabled = false;
+  $('answer').value = '';
+  $('reqs').innerHTML = '';
+
+  $('inputZone').style.display = (kind === 'cible' || kind === 'contraintes') ? '' : 'none';
+  $('qcmZone').style.display = (kind === 'diagnostic') ? '' : 'none';
+  $('classerZone').style.display = (kind === 'classer') ? '' : 'none';
+  $('liveZone').style.display = kind === 'cible' ? '' : 'none';
+
+  if (kind === 'cible') {
+    cur = { t: pick(TARGETS) };
+    $('cap').textContent = 'Viser un temps de cassage';
+    $('prompt').innerHTML = `Composez un mot de passe qu'une attaque hors ligne sur GPU casserait <em>${cur.t.txt}</em>.`;
+    $('hint').innerHTML = "Hypothèse : 10¹¹ essais par seconde (hachage rapide type MD5/SHA-1), " +
+      "l'attaquant trouve en moyenne à la moitié de l'espace. La jauge se met à jour à chaque frappe — " +
+      "ajoutez ou retirez des caractères, changez de jeu (chiffres, symboles) pour viser la zone verte.";
+    drawScale();
+  } else if (kind === 'contraintes') {
+    // Rejoue tant que le tirage n'est pas prouvé soluble (voir findSolution).
+    let chosen, solution = null;
+    for (let attempt = 0; attempt < 60 && !solution; attempt++) {
+      const n = 3 + randInt(2);               // 3 ou 4 contraintes
+      const pool = [...CONSTRAINTS];
+      chosen = [];
+      while (chosen.length < n && pool.length) chosen.push(pool.splice(randInt(pool.length), 1)[0]);
+      solution = findSolution(chosen);
+    }
+    if (!solution) {                          // filet de sécurité : jeu minimal toujours soluble
+      chosen = [CONSTRAINTS[1]];
+      solution = findSolution(chosen);
+    }
+    cur = { reqs: chosen, solution };
+    $('cap').textContent = 'Respecter des contraintes';
+    $('prompt').innerHTML = 'Composez un mot de passe qui respecte <em>toutes</em> les règles ci-dessous.';
+    $('hint').innerHTML = `Il doit en plus rester réellement solide : au moins <strong>${MIN_BITS_CONSTRAINTS} bits</strong> ` +
+      `d'entropie estimée (sinon on satisferait les règles avec un mot de passe trivial).`;
+    renderReqs('');
+  } else if (kind === 'diagnostic') {
+    const d = pick(DIAGNOSTICS);
+    const items = [...d.flaws.map(t => ({ t, good: true })), ...d.ok.map(t => ({ t, good: false }))];
+    for (let i = items.length - 1; i > 0; i--) { const j = randInt(i + 1); [items[i], items[j]] = [items[j], items[i]]; }
+    cur = { d, items, sel: new Set() };
+    $('cap').textContent = 'Diagnostiquer';
+    $('prompt').innerHTML = 'Quelles faiblesses affectent ce mot de passe ? <em>(plusieurs réponses)</em>';
+    $('hint').textContent = '';
+    $('diagPw').textContent = d.pw;
+    $('choices').innerHTML = items.map((it, i) =>
+      `<div class="choice" data-i="${i}" onclick="toggleChoice(${i})">${it.t}</div>`).join('');
+  } else {   // classer
+    const makeStrong = randInt(2) === 0;
+    const pw = makeStrong ? genStrong() : genWeak();
+    const bits = analyzePassword(pw).bits;
+    cur = { pw, bits, truth: bits >= BITS_STRONG ? 'fort' : 'faible', choice: null };
+    $('cap').textContent = 'Faible ou fort ?';
+    $('prompt').innerHTML = 'Ce mot de passe est-il <em>faible</em> ou <em>fort</em> ?';
+    $('hint').innerHTML = `On considère « fort » un mot de passe qui résiste à une attaque hors ligne sur GPU ` +
+      `(10¹¹ essais/s), soit une entropie estimée <strong>≥ ${BITS_STRONG} bits</strong>. Observez sa longueur, ` +
+      `la variété des caractères, et méfiez-vous des mots courants, suites clavier et suffixes chiffrés.`;
+    $('classPw').textContent = pw;
+    ['btnWeak', 'btnStrong'].forEach(id => $(id).classList.remove('sel', 'good', 'bad'));
+  }
+  onType();
+}
+
+function drawScale() {
+  const loB = bitsForSeconds(cur.t.lo, GPU), hiB = bitsForSeconds(cur.t.hi, GPU);
+  const min = 0, max = 140;
+  $('gz').style.left  = (100 * loB / max) + '%';
+  $('gz').style.width = (100 * (hiB - loB) / max) + '%';
+  $('gscale').textContent = `échelle : 0 → ${max} bits · zone verte ≈ ${loB.toFixed(0)}–${hiB.toFixed(0)} bits`;
+}
+
+function renderReqs(pw) {
+  $('reqs').innerHTML = cur.reqs.map(r =>
+    `<li class="${pw && r.test(pw) ? 'ok' : 'ko'}">${r.txt}</li>`).join('') +
+    `<li class="${pw && analyzePassword(pw).bits >= MIN_BITS_CONSTRAINTS ? 'ok' : 'ko'}">` +
+    `entropie ≥ ${MIN_BITS_CONSTRAINTS} bits` +
+    (pw ? ` <span style="color:var(--text-dim)">(actuellement ${analyzePassword(pw).bits.toFixed(0)})</span>` : '') +
+    `</li>`;
+}
+
+function onType() {
+  if (answered) return;
+  const pw = $('answer').value;
+  if (kind === 'cible') {
+    const { bits, notes } = analyzePassword(pw);
+    const sec = crackSeconds(bits, GPU);
+    $('readout').innerHTML = pw
+      ? `${pw.length} caractères · <b>${bits.toFixed(1)} bits</b> · cassé en <b>${humanTime(sec)}</b>` +
+        (notes.length ? `<span style="color:var(--text-dim)"> — pénalités : ${notes.join(', ')}</span>` : '')
+      : '—';
+    $('gc').style.left = Math.min(100, 100 * bits / 140) + '%';
+  } else if (kind === 'contraintes') {
+    renderReqs(pw);
+  }
+}
+
+function toggleChoice(i) {
+  if (answered) return;
+  cur.sel.has(i) ? cur.sel.delete(i) : cur.sel.add(i);
+  document.querySelectorAll('#choices .choice').forEach(el =>
+    el.classList.toggle('sel', cur.sel.has(parseInt(el.dataset.i))));
+}
+
+function pickClass(c) {
+  if (answered) return;
+  cur.choice = c;
+  $('btnWeak').classList.toggle('sel', c === 'faible');
+  $('btnStrong').classList.toggle('sel', c === 'fort');
+}
+
+function check() {
+  if (answered) return;
+  if (kind === 'classer' && !cur.choice) return;   // rien coché : ne compte pas
+  answered = true;
+  $('btnCheck').disabled = true;
+  stats.total++;
+
+  let won = false, why = '';
+
+  if (kind === 'cible') {
+    const pw = $('answer').value;
+    const { bits } = analyzePassword(pw);
+    const sec = crackSeconds(bits, GPU);
+    won = sec >= cur.t.lo && sec <= cur.t.hi;
+    why = `Votre mot de passe : <span class="pw">${escapeHtml(pw)}</span> — ${bits.toFixed(1)} bits, ` +
+          `cassé en <strong>${humanTime(sec)}</strong> (cible : ${cur.t.txt}).`;
+    if (!won) {
+      why += sec < cur.t.lo
+        ? ' <span class="why">Trop faible : rallongez-le, ou utilisez un jeu de caractères plus large.</span>'
+        : ' <span class="why">Trop fort pour la cible : raccourcissez-le, ou limitez-vous aux minuscules.</span>';
+    }
+  } else if (kind === 'contraintes') {
+    const pw = $('answer').value;
+    const failed = cur.reqs.filter(r => !r.test(pw));
+    const bits = analyzePassword(pw).bits;
+    const weak = bits < MIN_BITS_CONSTRAINTS;
+    won = !failed.length && !weak && pw.length > 0;
+    why = `Votre mot de passe : <span class="pw">${escapeHtml(pw)}</span> — ${bits.toFixed(1)} bits.`;
+    if (failed.length) why += `<span class="why">Règles non respectées : ${failed.map(f => f.txt).join(' · ')}</span>`;
+    if (weak) why += `<span class="why">Entropie insuffisante (${bits.toFixed(0)} < ${MIN_BITS_CONSTRAINTS} bits).</span>`;
+    if (!won && cur.solution)
+      why += `<span class="why">Une solution possible : <span class="pw">${escapeHtml(cur.solution)}</span></span>`;
+  } else if (kind === 'diagnostic') {
+    const good = new Set(cur.items.map((it, i) => it.good ? i : -1).filter(i => i >= 0));
+    won = good.size === cur.sel.size && [...good].every(i => cur.sel.has(i));
+    document.querySelectorAll('#choices .choice').forEach(el => {
+      const i = parseInt(el.dataset.i);
+      el.classList.remove('sel');
+      if (good.has(i)) el.classList.add('good');
+      else if (cur.sel.has(i)) el.classList.add('bad');
+    });
+    why = `<span class="why">En vert : les faiblesses réelles de <span class="pw">${escapeHtml(cur.d.pw)}</span>. ` +
+          `En rouge : ce que vous avez coché à tort.</span>`;
+  } else {   // classer
+    won = cur.choice === cur.truth;
+    const sec = crackSeconds(cur.bits, GPU);
+    const notes = analyzePassword(cur.pw).notes;
+    $('btnWeak').classList.remove('sel'); $('btnStrong').classList.remove('sel');
+    (cur.truth === 'fort' ? $('btnStrong') : $('btnWeak')).classList.add('good');
+    if (!won) (cur.choice === 'fort' ? $('btnStrong') : $('btnWeak')).classList.add('bad');
+    why = `<span class="pw">${escapeHtml(cur.pw)}</span> — ${cur.bits.toFixed(1)} bits, ` +
+          `cassé en <strong>${humanTime(sec)}</strong> : c'est un mot de passe <strong>${cur.truth}</strong>.`;
+    why += notes.length
+      ? `<span class="why">Faiblesses détectées : ${notes.join(', ')}.</span>`
+      : `<span class="why">Aléatoire, long et varié : aucune faiblesse détectée.</span>`;
+  }
+
+  if (won) { stats.ok++; stats.streak++; } else { stats.streak = 0; }
+  $('sOk').textContent = stats.ok;
+  $('sTot').textContent = stats.total;
+  $('sStreak').textContent = stats.streak;
+
+  const v = $('verdict');
+  v.className = 'verdict ' + (won ? 'win' : 'lose');
+  v.innerHTML = (won ? '✅ Réussi. ' : '❌ Raté. ') + why;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+document.getElementById('answer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { answered ? nextChallenge() : check(); }
+});
+
+nextChallenge();
+</script>

@@ -1,0 +1,47 @@
+{
+  "name": "boite-a-outils",
+  "productName": "Boite a outils",
+  "version": "1.0.0",
+  "description": "Lanceur portable pour les modules HTML (outils, exercices, jeux)",
+  "author": "MikeyBoy0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MikeyBoy0/Boite-outil.git"
+  },
+  "homepage": "https://github.com/MikeyBoy0/Boite-outil",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "node scripts/build.js && electron .",
+    "icon": "electron scripts/make-icon.js",
+    "dist": "node scripts/build.js && electron-builder --win dir && node scripts/package.js"
+  },
+  "build": {
+    "appId": "local.boite-a-outils",
+    "productName": "Boite a outils",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "www/**",
+      "assets/icon.png"
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "assets/icon.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

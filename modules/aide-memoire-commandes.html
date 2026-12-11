@@ -1,0 +1,734 @@
+<!--
+title: Aide-mémoire de commandes
+category: outil
+description: Plus de 280 commandes Linux, Windows (CMD, PowerShell, Exécuter, raccourcis), Cisco IOS, Git et Docker : recherche, filtres par thème, copie en un clic et tableau d'équivalences entre systèmes.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin:0 0 4px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .sub{ margin:0 0 14px; color:var(--text-dim); font-size:13px; line-height:1.55; }
+  .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  .search{ position:relative; margin-bottom:12px; }
+  .search input{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:10px 12px 10px 36px; border-radius:9px; font-size:14px; font-family:var(--sans); }
+  .search input:focus{ outline:none; border-color:var(--amber); }
+  .search::before{ content:'⌕'; position:absolute; left:12px; top:50%; transform:translateY(-52%); color:var(--text-dim); font-size:18px; pointer-events:none; }
+
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip{ background:transparent; border:1px solid var(--line); color:var(--text-dim); padding:6px 11px; border-radius:999px; cursor:pointer; font-size:13px; font-family:var(--sans); }
+  .chip:hover{ color:var(--text); border-color:var(--amber); }
+  .chip[aria-pressed="true"]{ background:var(--amber); border-color:var(--amber); color:#0c1420; font-weight:700; }
+  .chip .n{ font-family:var(--mono); font-size:11px; opacity:.75; margin-left:4px; }
+  .chips.small .chip{ padding:4px 10px; font-size:12px; }
+
+  .count{ font-family:var(--mono); font-size:11.5px; color:var(--text-dim); margin:4px 0 12px; text-transform:uppercase; letter-spacing:.05em; }
+
+  .group{ margin-bottom:18px; }
+  .group-title{ font-size:13px; font-weight:700; color:var(--amber); margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+  .group-title .n{ font-family:var(--mono); font-weight:400; font-size:11px; color:var(--text-dim); }
+  .rows{ border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--bg-panel); }
+  .row{ display:grid; grid-template-columns:minmax(240px, 46%) 1fr; gap:4px 16px; align-items:center; padding:8px 12px; border-top:1px solid var(--line); }
+  .row:first-child{ border-top:none; }
+  .row:nth-child(even){ background:var(--bg-panel-2); }
+  .cmdcell{ display:flex; align-items:center; gap:8px; min-width:0; }
+  code.cmd{ font-family:var(--mono); font-size:13px; color:var(--teal); word-break:break-word; flex:1; min-width:0; }
+  .ph{ color:var(--amber); font-style:italic; }
+  .desc{ font-size:13px; line-height:1.45; }
+  .ctx{ display:inline-block; margin-left:6px; padding:0 7px; border:1px solid var(--line); border-radius:999px; font-family:var(--mono); font-size:10.5px; color:var(--text-dim); white-space:nowrap; vertical-align:1px; }
+  .env-tag{ font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-right:6px; }
+  .copy{ flex:none; background:transparent; border:1px solid var(--line); color:var(--text-dim); border-radius:6px; padding:3px 8px; cursor:pointer; font-size:11.5px; font-family:var(--sans); }
+  .copy:hover{ color:var(--text); border-color:var(--amber); }
+  .copy.ok{ color:var(--green); border-color:var(--green); }
+  @media (max-width:720px){ .row{ grid-template-columns:1fr; } }
+
+  .empty{ padding:18px; color:var(--text-dim); text-align:center; border:1px dashed var(--line); border-radius:10px; }
+
+  .eq-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+  table.eq{ width:100%; border-collapse:collapse; min-width:820px; }
+  table.eq th, table.eq td{ border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; font-size:12.5px; }
+  table.eq th{ background:var(--bg-panel); color:var(--amber); font-family:var(--mono); font-weight:600; font-size:11.5px; position:sticky; top:0; }
+  table.eq td:first-child{ font-weight:600; min-width:150px; }
+  table.eq tr:nth-child(even) td{ background:var(--bg-panel-2); }
+  table.eq code{ font-family:var(--mono); font-size:12px; color:var(--teal); cursor:pointer; border-radius:4px; padding:1px 3px; }
+  table.eq code:hover{ background:var(--bg-panel); outline:1px solid var(--line); }
+  table.eq code.ok{ color:var(--green); }
+  table.eq .none{ color:var(--text-dim); }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.6; color:var(--text-dim); }
+  .doc-body b{ color:var(--text); }
+</style>
+
+<h2>📟 Aide-mémoire de commandes</h2>
+<p class="sub">Linux, Windows, Cisco IOS, Git et Docker. Les parties en <span class="ph">italique orange</span> sont à remplacer par vos valeurs. Cliquez sur « Copier » pour récupérer une commande.</p>
+
+<div class="search">
+  <label for="q" class="sr">Rechercher une commande</label>
+  <input id="q" type="search" placeholder="Rechercher une commande ou une action (ex. « dns », « droits », « vlan », « processus »)…" autocomplete="off" spellcheck="false">
+</div>
+<div class="chips" id="envs" role="group" aria-label="Environnement"></div>
+<div class="chips small" id="themes" role="group" aria-label="Thème"></div>
+<div class="count" id="count" aria-live="polite"></div>
+<div id="list"></div>
+
+<details class="doc">
+  <summary>📖 Mode d'emploi</summary>
+  <div class="doc-body">
+    <p><b>Recherche :</b> tapez un mot de la commande ou de ce qu'elle fait (« ip », « mot de passe », « trunk »…).
+    Plusieurs mots affinent la recherche ; les accents et majuscules sont ignorés.</p>
+    <p><b>Filtres :</b> choisissez un environnement, puis éventuellement un thème. L'onglet
+    <b>⇄ Équivalences</b> met côte à côte la même tâche sous Linux, CMD, PowerShell et Cisco IOS — cliquez sur
+    une commande du tableau pour la copier.</p>
+    <p><b>Contexte :</b> les petites étiquettes précisent quand une commande demande des droits
+    administrateur (admin / root), une distribution particulière, un module (AD = outils RSAT Active Directory)
+    ou un mode Cisco (config, config-if…).</p>
+    <p><b>Prudence :</b> les commandes qui suppriment, formatent ou redémarrent agissent immédiatement.
+    Vérifiez la cible avant de valider.</p>
+  </div>
+</details>
+
+<script>
+/* ------------------------------------------------------------------
+ * Données — [environnement, thème, commande, description, contexte]
+ * Les <mots> entre chevrons sont des valeurs à remplacer.
+ * ------------------------------------------------------------------ */
+const ENVS = {
+  L: { label: 'Linux', icon: '🐧' },
+  C: { label: 'Windows CMD', icon: '🪟' },
+  P: { label: 'PowerShell', icon: '⚡' },
+  I: { label: 'Cisco IOS', icon: '🌐' },
+  R: { label: 'Exécuter (Win+R)', icon: '▶️' },
+  K: { label: 'Raccourcis', icon: '⌨️' },
+  G: { label: 'Git', icon: '🔀' },
+  D: { label: 'Docker', icon: '🐳' },
+};
+const THEMES = {
+  fic: 'Fichiers & dossiers', txt: 'Texte & recherche', usr: 'Utilisateurs & droits', proc: 'Processus',
+  sys: 'Système', dsk: 'Disques', net: 'Réseau', svc: 'Services & journaux', pkg: 'Paquets & mises à jour',
+  arc: 'Archives & transferts', sec: 'Sécurité & pare-feu', ad: 'Active Directory',
+  mode: 'Modes & navigation', show: 'Vérification (show)', itf: 'Interfaces', sw: 'VLAN & commutation',
+  rt: 'Routage', srv: 'DHCP, NAT & ACL', save: 'Sauvegarde & démarrage', acc: 'Accès & sécurité',
+  con: 'Consoles & panneau', dir: 'Dossiers spéciaux', win: 'Fenêtres & bureau', term: 'Terminal Linux',
+  base: 'Bases', br: 'Branches', rem: 'Dépôt distant', hist: 'Historique & annulation',
+  ctr: 'Conteneurs', img: 'Images', cmp: 'Compose', mnt: 'Nettoyage & diagnostic',
+};
+
+const CMDS = [
+  // ===================== LINUX =====================
+  ['L','fic','ls -lah','Lister un dossier : détails, fichiers cachés, tailles lisibles'],
+  ['L','fic','cd <dossier>','Aller dans un dossier (cd .. remonte, cd ~ ou cd seul revient au dossier personnel, cd - revient au précédent)'],
+  ['L','fic','pwd','Afficher le chemin du dossier courant'],
+  ['L','fic','mkdir -p <chemin/du/dossier>','Créer un dossier et ses parents manquants'],
+  ['L','fic','cp -r <source> <destination>','Copier un fichier ou un dossier complet'],
+  ['L','fic','mv <source> <destination>','Déplacer ou renommer'],
+  ['L','fic','rm -r <dossier>','Supprimer un dossier et son contenu (pas de corbeille)'],
+  ['L','fic','touch <fichier>','Créer un fichier vide ou mettre à jour sa date'],
+  ['L','fic','ln -s <cible> <nom-du-lien>','Créer un lien symbolique'],
+  ['L','fic','find <chemin> -name "<*.log>"','Chercher des fichiers par nom (-iname : sans tenir compte de la casse)'],
+  ['L','fic','find <chemin> -type f -size +100M','Trouver les fichiers de plus de 100 Mo'],
+  ['L','fic','find <chemin> -mtime -1','Fichiers modifiés depuis moins de 24 h'],
+  ['L','fic','tree -L 2','Afficher l\'arborescence sur 2 niveaux','paquet tree'],
+  ['L','fic','stat <fichier>','Détails d\'un fichier : taille, droits, inode, dates'],
+  ['L','fic','file <fichier>','Identifier le type réel d\'un fichier'],
+  ['L','txt','cat <fichier>','Afficher le contenu d\'un fichier'],
+  ['L','txt','less <fichier>','Lire page par page (/ pour chercher, q pour quitter)'],
+  ['L','txt','head -n 20 <fichier>','Afficher les 20 premières lignes'],
+  ['L','txt','tail -n 50 <fichier>','Afficher les 50 dernières lignes'],
+  ['L','txt','tail -f <fichier>','Suivre un fichier en direct (logs) — Ctrl+C pour arrêter'],
+  ['L','txt','grep -rni "<texte>" <dossier>','Chercher un texte dans tous les fichiers (récursif, sans casse, numéros de ligne)'],
+  ['L','txt','grep -v "<motif>" <fichier>','Afficher les lignes qui NE contiennent PAS le motif'],
+  ['L','txt','<commande> | grep <motif>','Filtrer la sortie d\'une commande'],
+  ['L','txt','wc -l <fichier>','Compter les lignes'],
+  ['L','txt','sort <fichier> | uniq -c | sort -rn','Compter les lignes identiques, de la plus fréquente à la plus rare'],
+  ['L','txt','cut -d: -f1 /etc/passwd','Extraire le 1er champ séparé par « : » (ici : la liste des comptes)'],
+  ['L','txt','awk \'{print $1}\' <fichier>','Afficher la 1re colonne de chaque ligne'],
+  ['L','txt','sed -i \'s/<ancien>/<nouveau>/g\' <fichier>','Remplacer un texte dans un fichier (modifie le fichier)'],
+  ['L','txt','diff <fichier1> <fichier2>','Comparer deux fichiers ligne par ligne'],
+  ['L','txt','nano <fichier>','Éditer un fichier (Ctrl+O enregistrer, Ctrl+X quitter)'],
+  ['L','txt','vim <fichier>','Éditer avec vim (i : insérer ; Échap puis :wq enregistrer et quitter, :q! quitter sans enregistrer)'],
+  ['L','txt','<commande> > <fichier>','Écrire la sortie dans un fichier (>> pour ajouter à la fin)'],
+  ['L','txt','<commande> 2>/dev/null','Masquer les messages d\'erreur'],
+  ['L','usr','sudo <commande>','Exécuter une commande en administrateur'],
+  ['L','usr','sudo -i','Ouvrir un shell root'],
+  ['L','usr','whoami','Afficher l\'utilisateur courant'],
+  ['L','usr','id <utilisateur>','UID, GID et groupes d\'un utilisateur'],
+  ['L','usr','chmod 755 <fichier>','Droits rwxr-xr-x : tout pour le propriétaire, lecture/exécution pour les autres'],
+  ['L','usr','chmod 640 <fichier>','Droits rw-r----- : lecture/écriture propriétaire, lecture groupe, rien pour les autres'],
+  ['L','usr','chmod u+x <script.sh>','Rendre un script exécutable par son propriétaire'],
+  ['L','usr','chown -R <utilisateur>:<groupe> <chemin>','Changer propriétaire et groupe (récursif)'],
+  ['L','usr','useradd -m -s /bin/bash <utilisateur>','Créer un utilisateur avec dossier personnel et shell bash','root'],
+  ['L','usr','adduser <utilisateur>','Créer un utilisateur en mode interactif','Debian/Ubuntu'],
+  ['L','usr','passwd <utilisateur>','Changer le mot de passe d\'un utilisateur'],
+  ['L','usr','usermod -aG <groupe> <utilisateur>','Ajouter un utilisateur à un groupe sans retirer les autres','root'],
+  ['L','usr','userdel -r <utilisateur>','Supprimer un utilisateur et son dossier personnel','root'],
+  ['L','usr','groups <utilisateur>','Lister les groupes d\'un utilisateur'],
+  ['L','usr','su - <utilisateur>','Prendre l\'identité d\'un autre utilisateur'],
+  ['L','usr','visudo','Modifier les règles sudo en toute sécurité (vérifie la syntaxe)','root'],
+  ['L','proc','ps aux','Lister tous les processus'],
+  ['L','proc','ps aux --sort=-%mem | head','Processus les plus gourmands en mémoire'],
+  ['L','proc','top','Moniteur temps réel (htop : version plus lisible)'],
+  ['L','proc','pgrep -a <nom>','Trouver le PID d\'un processus par son nom'],
+  ['L','proc','kill <PID>','Demander l\'arrêt propre d\'un processus (SIGTERM)'],
+  ['L','proc','kill -9 <PID>','Forcer l\'arrêt immédiat (SIGKILL)'],
+  ['L','proc','pkill <nom>','Arrêter les processus portant ce nom'],
+  ['L','proc','<commande> &','Lancer en arrière-plan (jobs, fg, bg pour les gérer)'],
+  ['L','proc','nohup <commande> &','Lancer une commande qui continue après la fermeture du terminal'],
+  ['L','proc','crontab -e','Modifier ses tâches planifiées (crontab -l pour les lister)'],
+  ['L','sys','uname -a','Version du noyau et architecture'],
+  ['L','sys','cat /etc/os-release','Nom et version de la distribution'],
+  ['L','sys','hostnamectl','Nom d\'hôte, OS, noyau ; hostnamectl set-hostname <nom> pour le changer'],
+  ['L','sys','uptime','Durée de fonctionnement et charge moyenne'],
+  ['L','sys','free -h','Mémoire vive et swap'],
+  ['L','sys','lscpu','Informations sur le processeur'],
+  ['L','sys','lspci','Périphériques PCI (lsusb pour l\'USB)'],
+  ['L','sys','dmesg -T','Messages du noyau (matériel, pilotes) avec dates lisibles','root'],
+  ['L','sys','timedatectl','Date, fuseau horaire et état de la synchronisation NTP'],
+  ['L','sys','history','Historique des commandes (!<n> relance la n-ième, !! la dernière)'],
+  ['L','sys','man <commande>','Manuel d\'une commande (q pour quitter) ; <commande> --help pour l\'aide courte'],
+  ['L','sys','shutdown -h now','Éteindre immédiatement','root'],
+  ['L','sys','reboot','Redémarrer','root'],
+  ['L','dsk','df -h','Espace utilisé et libre par système de fichiers'],
+  ['L','dsk','du -sh <dossier>','Taille totale d\'un dossier'],
+  ['L','dsk','du -h --max-depth=1 <dossier> | sort -h','Taille de chaque sous-dossier, triée'],
+  ['L','dsk','lsblk -f','Disques, partitions, systèmes de fichiers et points de montage'],
+  ['L','dsk','blkid','UUID et type des partitions (pour /etc/fstab)','root'],
+  ['L','dsk','fdisk -l','Lister les tables de partitions','root'],
+  ['L','dsk','mount /dev/<sdb1> /mnt','Monter une partition','root'],
+  ['L','dsk','umount /mnt','Démonter','root'],
+  ['L','dsk','findmnt','Systèmes de fichiers montés, en arborescence'],
+  ['L','dsk','mkfs.ext4 /dev/<sdb1>','Formater en ext4 (efface toutes les données)','root'],
+  ['L','dsk','fsck /dev/<sdb1>','Vérifier et réparer un système de fichiers démonté','root'],
+  ['L','net','ip a','Interfaces réseau et adresses IP'],
+  ['L','net','ip r','Table de routage (la ligne « default » donne la passerelle)'],
+  ['L','net','ip link set <eth0> up','Activer une interface (down pour la désactiver)','root'],
+  ['L','net','ip addr add <192.168.1.10/24> dev <eth0>','Ajouter une adresse IP (temporaire, perdue au redémarrage)','root'],
+  ['L','net','ip route add default via <192.168.1.1>','Définir la passerelle par défaut (temporaire)','root'],
+  ['L','net','ip neigh','Table ARP / voisins'],
+  ['L','net','ss -tulpn','Ports TCP/UDP en écoute et processus associés','root'],
+  ['L','net','ping -c 4 <hote>','Tester la connectivité (4 paquets)'],
+  ['L','net','traceroute <hote>','Chemin réseau vers une destination'],
+  ['L','net','mtr <hote>','Traceroute + ping en continu avec pertes par saut'],
+  ['L','net','dig <domaine>','Interroger le DNS (dig +short <domaine> : réponse seule, dig MX <domaine> : serveurs mail)'],
+  ['L','net','nslookup <domaine>','Interroger le DNS (simple)'],
+  ['L','net','resolvectl status','Serveurs DNS utilisés (systemd-resolved) ; sinon cat /etc/resolv.conf'],
+  ['L','net','curl -I <https://site>','En-têtes HTTP d\'une URL'],
+  ['L','net','wget <url>','Télécharger un fichier'],
+  ['L','net','nc -zv <hote> <port>','Tester si un port TCP est ouvert'],
+  ['L','net','tcpdump -i <eth0> port <80>','Capturer le trafic d\'une interface','root'],
+  ['L','net','nmcli device status','État des interfaces (NetworkManager)'],
+  ['L','net','nmcli con mod "<connexion>" ipv4.addresses <192.168.1.10/24> ipv4.gateway <192.168.1.1> ipv4.method manual','Fixer une IP statique avec NetworkManager (puis nmcli con up "<connexion>")'],
+  ['L','svc','systemctl status <service>','État d\'un service et ses dernières lignes de log'],
+  ['L','svc','systemctl restart <service>','Redémarrer un service (start / stop pour démarrer / arrêter)','root'],
+  ['L','svc','systemctl enable --now <service>','Activer au démarrage et démarrer tout de suite','root'],
+  ['L','svc','systemctl disable <service>','Ne plus démarrer au boot','root'],
+  ['L','svc','systemctl list-units --type=service --state=running','Services en cours d\'exécution'],
+  ['L','svc','systemctl --failed','Services en échec'],
+  ['L','svc','journalctl -u <service> -f','Logs d\'un service en direct'],
+  ['L','svc','journalctl -xe','Derniers logs avec explications'],
+  ['L','svc','journalctl -b -p err','Erreurs depuis le dernier démarrage'],
+  ['L','pkg','apt update && apt upgrade','Mettre à jour la liste des paquets puis le système','Debian/Ubuntu'],
+  ['L','pkg','apt install <paquet>','Installer un paquet','Debian/Ubuntu'],
+  ['L','pkg','apt remove <paquet>','Désinstaller (apt purge supprime aussi la configuration)','Debian/Ubuntu'],
+  ['L','pkg','apt search <mot>','Chercher un paquet','Debian/Ubuntu'],
+  ['L','pkg','dnf install <paquet>','Installer un paquet','Fedora/RHEL'],
+  ['L','pkg','dnf upgrade','Mettre à jour le système','Fedora/RHEL'],
+  ['L','pkg','pacman -Syu','Mettre à jour le système','Arch'],
+  ['L','pkg','apk add <paquet>','Installer un paquet','Alpine'],
+  ['L','arc','tar -czvf <archive.tar.gz> <dossier>','Créer une archive compressée'],
+  ['L','arc','tar -xzvf <archive.tar.gz>','Extraire (ajoutez -C <dossier> pour choisir la destination)'],
+  ['L','arc','tar -tzvf <archive.tar.gz>','Lister le contenu sans extraire'],
+  ['L','arc','zip -r <archive.zip> <dossier>','Créer un zip (unzip <archive.zip> pour extraire)'],
+  ['L','arc','ssh <utilisateur>@<hote>','Connexion distante sécurisée (-p <port> si autre que 22)'],
+  ['L','arc','ssh-keygen -t ed25519','Générer une paire de clés SSH'],
+  ['L','arc','ssh-copy-id <utilisateur>@<hote>','Installer sa clé publique sur un serveur'],
+  ['L','arc','scp <fichier> <utilisateur>@<hote>:<chemin>','Copier un fichier vers un hôte distant'],
+  ['L','arc','rsync -avz <source>/ <utilisateur>@<hote>:<destination>/','Synchroniser des dossiers (ne transfère que les différences)'],
+  ['L','sec','ufw status verbose','État du pare-feu UFW','Ubuntu'],
+  ['L','sec','ufw allow <22>/tcp','Autoriser un port (ufw enable pour activer le pare-feu)','Ubuntu'],
+  ['L','sec','firewall-cmd --list-all','Règles de la zone active (firewalld)','Fedora/RHEL'],
+  ['L','sec','firewall-cmd --permanent --add-service=<http> && firewall-cmd --reload','Ouvrir un service de façon permanente','Fedora/RHEL'],
+  ['L','sec','nft list ruleset','Afficher toutes les règles nftables','root'],
+  ['L','sec','iptables -L -n -v','Afficher les règles iptables avec compteurs','root'],
+  ['L','sec','last','Dernières connexions (lastb : tentatives échouées, en root)'],
+  ['L','sec','sha256sum <fichier>','Empreinte SHA-256 (vérifier un téléchargement)'],
+  ['L','sec','openssl s_client -connect <hote>:443','Inspecter le certificat TLS d\'un serveur'],
+  ['L','sec','fail2ban-client status sshd','IP bannies par fail2ban pour SSH','root'],
+
+  // ===================== WINDOWS CMD =====================
+  ['C','net','ipconfig /all','Configuration IP détaillée : MAC, DHCP, DNS, passerelle'],
+  ['C','net','ipconfig /renew','Renouveler le bail DHCP (ipconfig /release le libère d\'abord)'],
+  ['C','net','ipconfig /flushdns','Vider le cache DNS local'],
+  ['C','net','ipconfig /displaydns','Afficher le cache DNS local'],
+  ['C','net','ping <hote>','Tester la connectivité (-t en continu, -n <nombre> pour le nombre de paquets)'],
+  ['C','net','tracert <hote>','Chemin réseau vers une destination (-d : sans résolution DNS, plus rapide)'],
+  ['C','net','pathping <hote>','Tracert + statistiques de perte par saut'],
+  ['C','net','nslookup <domaine> <serveur-dns>','Interroger un serveur DNS précis (sans serveur : DNS par défaut)'],
+  ['C','net','netstat -ano','Connexions et ports en écoute avec le PID'],
+  ['C','net','route print','Table de routage'],
+  ['C','net','route add <10.0.0.0> mask <255.0.0.0> <passerelle> -p','Ajouter une route persistante','admin'],
+  ['C','net','arp -a','Table ARP'],
+  ['C','net','getmac /v','Adresses MAC des cartes réseau'],
+  ['C','net','netsh interface ip set address "<Ethernet>" static <192.168.1.10> <255.255.255.0> <192.168.1.1>','Fixer une IP statique','admin'],
+  ['C','net','netsh interface ip set address "<Ethernet>" dhcp','Repasser une carte en DHCP','admin'],
+  ['C','net','netsh wlan show profiles','Réseaux Wi-Fi enregistrés'],
+  ['C','net','netsh wlan show profile name="<SSID>" key=clear','Afficher la clé d\'un réseau Wi-Fi enregistré','admin'],
+  ['C','net','hostname','Nom de l\'ordinateur'],
+  ['C','net','net use <Z:> \\\\<serveur>\\<partage>','Connecter un lecteur réseau (net use <Z:> /delete pour le retirer)'],
+  ['C','net','net share','Dossiers partagés par cette machine'],
+  ['C','sys','systeminfo','Version de Windows, mises à jour, mémoire, domaine, démarrage'],
+  ['C','sys','winver','Version de Windows (fenêtre)'],
+  ['C','sys','sfc /scannow','Vérifier et réparer les fichiers système','admin'],
+  ['C','sys','DISM /Online /Cleanup-Image /RestoreHealth','Réparer l\'image Windows (à lancer avant sfc si sfc échoue)','admin'],
+  ['C','sys','chkdsk C: /f','Vérifier et corriger le disque (au prochain redémarrage pour C:)','admin'],
+  ['C','sys','shutdown /r /t 0','Redémarrer immédiatement (/s pour éteindre, /a pour annuler un arrêt programmé)'],
+  ['C','sys','gpupdate /force','Réappliquer les stratégies de groupe'],
+  ['C','sys','gpresult /r','Stratégies de groupe appliquées (utilisateur et ordinateur)'],
+  ['C','sys','powercfg /batteryreport','Rapport d\'usure de la batterie (fichier HTML)'],
+  ['C','sys','driverquery','Pilotes installés'],
+  ['C','sys','set','Variables d\'environnement (echo %PATH% pour une seule)'],
+  ['C','sys','where <programme>','Trouver l\'emplacement d\'un exécutable'],
+  ['C','sys','cls','Effacer l\'écran'],
+  ['C','sys','<commande> | clip','Copier la sortie d\'une commande dans le presse-papiers'],
+  ['C','proc','tasklist','Processus en cours (/svc : services hébergés par chaque processus)'],
+  ['C','proc','taskkill /PID <1234> /F','Forcer l\'arrêt d\'un processus par son PID'],
+  ['C','proc','taskkill /IM <programme.exe> /F','Forcer l\'arrêt d\'un processus par son nom'],
+  ['C','proc','schtasks /query /fo LIST','Tâches planifiées'],
+  ['C','svc','sc query <service>','État d\'un service (sans nom : tous les services actifs)'],
+  ['C','svc','net start <service>','Démarrer un service (net stop pour l\'arrêter)','admin'],
+  ['C','svc','sc config <service> start= auto','Démarrage automatique (espace obligatoire après « start= »)','admin'],
+  ['C','svc','wevtutil qe System /c:20 /rd:true /f:text','20 derniers événements du journal Système'],
+  ['C','usr','whoami /all','Utilisateur courant, SID, groupes et privilèges'],
+  ['C','usr','net user','Comptes locaux'],
+  ['C','usr','net user <utilisateur> <motdepasse> /add','Créer un compte local','admin'],
+  ['C','usr','net user <utilisateur> /domain','Informations d\'un compte du domaine'],
+  ['C','usr','net localgroup Administrateurs <utilisateur> /add','Ajouter au groupe Administrateurs (nom du groupe selon la langue)','admin'],
+  ['C','usr','runas /user:<DOMAINE\\utilisateur> <programme>','Lancer un programme sous un autre compte'],
+  ['C','usr','icacls <chemin>','Afficher les droits NTFS'],
+  ['C','usr','icacls <chemin> /grant <utilisateur>:(OI)(CI)M','Donner le droit Modifier, hérité par sous-dossiers et fichiers','admin'],
+  ['C','usr','takeown /f <chemin> /r','Prendre possession d\'un fichier ou dossier','admin'],
+  ['C','fic','dir /a','Lister un dossier, fichiers cachés compris'],
+  ['C','fic','cd /d <D:\\dossier>','Changer de dossier ET de lecteur'],
+  ['C','fic','mkdir <dossier>','Créer un dossier'],
+  ['C','fic','rmdir /s /q <dossier>','Supprimer un dossier et son contenu sans confirmation'],
+  ['C','fic','del /f /q <fichier>','Supprimer un fichier sans confirmation'],
+  ['C','fic','ren <ancien> <nouveau>','Renommer'],
+  ['C','fic','move <source> <destination>','Déplacer'],
+  ['C','fic','robocopy <source> <destination> /e','Copier un dossier complet de façon fiable (/mir : miroir, supprime l\'excédent à destination !)'],
+  ['C','fic','type <fichier>','Afficher un fichier texte'],
+  ['C','fic','tree /f','Arborescence avec les fichiers'],
+  ['C','fic','attrib +h <fichier>','Cacher un fichier (-h pour le révéler)'],
+  ['C','txt','findstr /s /i /n "<texte>" <*.txt>','Chercher un texte dans des fichiers (sous-dossiers, sans casse, n° de ligne)'],
+  ['C','txt','<commande> | findstr <motif>','Filtrer la sortie d\'une commande'],
+  ['C','sec','certutil -hashfile <fichier> SHA256','Empreinte SHA-256 d\'un fichier'],
+  ['C','sec','netsh advfirewall show allprofiles','État du pare-feu Windows par profil'],
+  ['C','sec','netsh advfirewall firewall add rule name="<nom>" dir=in action=allow protocol=TCP localport=<8080>','Ouvrir un port entrant','admin'],
+  ['C','pkg','winget search <application>','Chercher une application'],
+  ['C','pkg','winget install <application>','Installer une application'],
+  ['C','pkg','winget upgrade --all','Mettre à jour toutes les applications'],
+  ['C','ad','dcdiag','Diagnostic complet d\'un contrôleur de domaine','AD'],
+  ['C','ad','repadmin /replsummary','Résumé de la réplication Active Directory','AD'],
+  ['C','ad','nltest /dsgetdc:<domaine>','Trouver le contrôleur de domaine utilisé'],
+  ['C','ad','klist','Tickets Kerberos de la session (klist purge pour les vider)'],
+
+  // ===================== POWERSHELL =====================
+  ['P','sys','Get-Help <cmdlet> -Full','Aide complète d\'une cmdlet (Update-Help pour la télécharger)'],
+  ['P','sys','Get-Command *<mot>*','Trouver les cmdlets dont le nom contient un mot'],
+  ['P','sys','<commande> | Get-Member','Propriétés et méthodes des objets renvoyés'],
+  ['P','sys','$PSVersionTable','Version de PowerShell'],
+  ['P','sys','Get-ComputerInfo','Informations détaillées sur le système'],
+  ['P','sys','Get-HotFix','Mises à jour installées'],
+  ['P','sys','Get-ExecutionPolicy -List','Stratégies d\'exécution de scripts'],
+  ['P','sys','Set-ExecutionPolicy RemoteSigned -Scope CurrentUser','Autoriser ses scripts locaux'],
+  ['P','sys','Restart-Computer','Redémarrer (Stop-Computer pour éteindre ; -ComputerName pour une machine distante)'],
+  ['P','sys','<commande> | Export-Csv <fichier.csv> -NoTypeInformation','Exporter un résultat en CSV'],
+  ['P','fic','Get-ChildItem -Force','Lister un dossier, éléments cachés compris (alias : ls, dir)'],
+  ['P','fic','Get-ChildItem <chemin> -Recurse -Filter *.<log>','Chercher des fichiers récursivement'],
+  ['P','fic','New-Item -ItemType Directory <dossier>','Créer un dossier'],
+  ['P','fic','Copy-Item <source> <destination> -Recurse','Copier un dossier complet'],
+  ['P','fic','Move-Item <source> <destination>','Déplacer ou renommer'],
+  ['P','fic','Remove-Item <chemin> -Recurse -Force','Supprimer définitivement'],
+  ['P','txt','Get-Content <fichier> -Tail 20 -Wait','Suivre la fin d\'un fichier en direct (équivalent tail -f)'],
+  ['P','txt','Select-String -Path <*.log> -Pattern "<erreur>"','Chercher un texte dans des fichiers (équivalent grep)'],
+  ['P','txt','<commande> | Where-Object <Propriete> -eq "<valeur>"','Filtrer des objets'],
+  ['P','txt','<commande> | Sort-Object <Propriete> -Descending | Select-Object -First 10','Trier et garder les 10 premiers'],
+  ['P','proc','Get-Process | Sort-Object CPU -Descending | Select-Object -First 10','Les 10 processus qui ont consommé le plus de CPU'],
+  ['P','proc','Stop-Process -Name <nom> -Force','Arrêter un processus par son nom (-Id <PID> par son numéro)'],
+  ['P','svc','Get-Service | Where-Object Status -eq Running','Services démarrés'],
+  ['P','svc','Restart-Service <nom>','Redémarrer un service (Start-Service / Stop-Service)','admin'],
+  ['P','svc','Set-Service <nom> -StartupType Automatic','Démarrage automatique d\'un service','admin'],
+  ['P','svc','Get-WinEvent -LogName System -MaxEvents 20','20 derniers événements du journal Système'],
+  ['P','net','Get-NetIPConfiguration','Résumé IP, passerelle et DNS par interface'],
+  ['P','net','Get-NetIPAddress -AddressFamily IPv4','Adresses IPv4'],
+  ['P','net','Get-NetAdapter','Cartes réseau, état et débit'],
+  ['P','net','New-NetIPAddress -InterfaceAlias "<Ethernet>" -IPAddress <192.168.1.10> -PrefixLength 24 -DefaultGateway <192.168.1.1>','Fixer une IP statique','admin'],
+  ['P','net','Set-DnsClientServerAddress -InterfaceAlias "<Ethernet>" -ServerAddresses <1.1.1.1>,<9.9.9.9>','Définir les serveurs DNS','admin'],
+  ['P','net','Test-Connection <hote> -Count 4','Ping'],
+  ['P','net','Test-NetConnection <hote> -Port 443','Tester un port TCP distant'],
+  ['P','net','Resolve-DnsName <domaine>','Requête DNS (-Type MX pour les serveurs mail)'],
+  ['P','net','Get-NetTCPConnection -State Listen','Ports TCP en écoute'],
+  ['P','net','Get-NetRoute','Table de routage'],
+  ['P','net','Clear-DnsClientCache','Vider le cache DNS'],
+  ['P','dsk','Get-Volume','Volumes, système de fichiers et espace libre'],
+  ['P','dsk','Get-Disk','Disques physiques'],
+  ['P','usr','Get-LocalUser','Comptes locaux'],
+  ['P','usr','New-LocalUser -Name <utilisateur>','Créer un compte local (demande le mot de passe)','admin'],
+  ['P','usr','Add-LocalGroupMember -Group "Administrateurs" -Member <utilisateur>','Ajouter à un groupe local (nom du groupe selon la langue)','admin'],
+  ['P','usr','Get-Acl <chemin> | Format-List','Droits NTFS d\'un fichier ou dossier'],
+  ['P','sec','Get-FileHash <fichier> -Algorithm SHA256','Empreinte SHA-256'],
+  ['P','sec','New-NetFirewallRule -DisplayName "<nom>" -Direction Inbound -Protocol TCP -LocalPort <8080> -Action Allow','Ouvrir un port entrant','admin'],
+  ['P','arc','Compress-Archive -Path <dossier> -DestinationPath <archive.zip>','Créer un zip'],
+  ['P','arc','Expand-Archive <archive.zip> -DestinationPath <dossier>','Extraire un zip'],
+  ['P','arc','Enter-PSSession -ComputerName <pc>','Session PowerShell distante (WinRM)'],
+  ['P','arc','Invoke-Command -ComputerName <pc> -ScriptBlock { <commande> }','Exécuter une commande sur une machine distante'],
+  ['P','ad','Get-ADUser <utilisateur> -Properties *','Toutes les propriétés d\'un compte','AD'],
+  ['P','ad','Get-ADUser -Filter * -SearchBase "OU=<Utilisateurs>,DC=<domaine>,DC=<local>"','Comptes d\'une unité d\'organisation','AD'],
+  ['P','ad','New-ADUser -Name "<Prénom Nom>" -SamAccountName <pnom> -AccountPassword (Read-Host -AsSecureString) -Enabled $true','Créer un compte utilisateur','AD'],
+  ['P','ad','Set-ADAccountPassword <utilisateur> -Reset','Réinitialiser un mot de passe','AD'],
+  ['P','ad','Unlock-ADAccount <utilisateur>','Déverrouiller un compte','AD'],
+  ['P','ad','Search-ADAccount -LockedOut','Lister les comptes verrouillés','AD'],
+  ['P','ad','Get-ADGroupMember "<groupe>"','Membres d\'un groupe','AD'],
+  ['P','ad','Add-ADGroupMember "<groupe>" -Members <utilisateur>','Ajouter un membre à un groupe','AD'],
+  ['P','ad','Get-ADComputer -Filter *','Ordinateurs du domaine','AD'],
+  ['P','pkg','Install-Module <nom>','Installer un module PowerShell depuis la PowerShell Gallery'],
+
+  // ===================== CISCO IOS =====================
+  ['I','mode','enable','Passer en mode privilégié (Router> → Router#)'],
+  ['I','mode','configure terminal','Entrer en configuration globale (abrégé : conf t)'],
+  ['I','mode','exit','Remonter d\'un niveau'],
+  ['I','mode','end','Revenir directement au mode privilégié (ou Ctrl+Z)'],
+  ['I','mode','do <commande show>','Lancer une commande show depuis un mode de configuration'],
+  ['I','mode','hostname <R1>','Nommer l\'équipement','config'],
+  ['I','mode','no ip domain-lookup','Ne plus chercher en DNS les commandes mal tapées','config'],
+  ['I','show','show running-config','Configuration active (en mémoire vive)'],
+  ['I','show','show startup-config','Configuration enregistrée (chargée au démarrage)'],
+  ['I','show','show version','Modèle, version IOS, uptime, registre de configuration'],
+  ['I','show','show ip interface brief','Résumé des interfaces : IP, état et protocole'],
+  ['I','show','show interfaces <g0/0>','Détail d\'une interface : erreurs, débit, duplex'],
+  ['I','show','show ip route','Table de routage'],
+  ['I','show','show vlan brief','VLAN et ports associés'],
+  ['I','show','show interfaces trunk','Ports en trunk et VLAN autorisés'],
+  ['I','show','show mac address-table','Table des adresses MAC du switch'],
+  ['I','show','show cdp neighbors detail','Équipements Cisco voisins (modèle, IP, port)'],
+  ['I','show','show arp','Table ARP'],
+  ['I','show','show spanning-tree','État du Spanning Tree par VLAN'],
+  ['I','show','show ip protocols','Protocoles de routage actifs'],
+  ['I','show','show ip ospf neighbor','Voisins OSPF'],
+  ['I','show','show ip dhcp binding','Baux DHCP distribués'],
+  ['I','show','show access-lists','ACL et compteurs de correspondance'],
+  ['I','show','show ip nat translations','Traductions NAT en cours'],
+  ['I','show','show running-config | include <mot>','Filtrer la configuration (section, begin, exclude possibles)'],
+  ['I','itf','interface <g0/0>','Entrer dans la configuration d\'une interface','config'],
+  ['I','itf','interface range <f0/1 - 10>','Configurer plusieurs interfaces à la fois','config'],
+  ['I','itf','ip address <192.168.1.1> <255.255.255.0>','Attribuer une adresse IP','config-if'],
+  ['I','itf','no shutdown','Activer l\'interface (désactivée par défaut sur un routeur)','config-if'],
+  ['I','itf','description <texte>','Décrire l\'interface','config-if'],
+  ['I','sw','vlan <10>','Créer un VLAN (puis name <ADMIN>)','config'],
+  ['I','sw','switchport mode access','Port d\'accès (un seul VLAN)','config-if'],
+  ['I','sw','switchport access vlan <10>','Affecter le port à un VLAN','config-if'],
+  ['I','sw','switchport mode trunk','Port trunk (transporte plusieurs VLAN étiquetés 802.1Q)','config-if'],
+  ['I','sw','switchport trunk allowed vlan <10,20,30>','Limiter les VLAN autorisés sur le trunk','config-if'],
+  ['I','sw','switchport port-security maximum <2>','Limiter le nombre d\'adresses MAC (après switchport port-security)','config-if'],
+  ['I','sw','spanning-tree portfast','Passage immédiat en transmission (ports vers des postes uniquement)','config-if'],
+  ['I','rt','ip route 0.0.0.0 0.0.0.0 <passerelle>','Route par défaut','config'],
+  ['I','rt','ip route <réseau> <masque> <passerelle>','Route statique','config'],
+  ['I','rt','router ospf <1>','Activer OSPF (numéro de processus local)','config'],
+  ['I','rt','network <10.0.0.0> <0.0.0.255> area 0','Annoncer un réseau dans OSPF (masque inversé)','config-router'],
+  ['I','rt','interface <g0/0.10>','Sous-interface pour le routage inter-VLAN (router-on-a-stick)','config'],
+  ['I','rt','encapsulation dot1Q <10>','Associer la sous-interface au VLAN 10','config-subif'],
+  ['I','srv','ip dhcp excluded-address <192.168.1.1> <192.168.1.10>','Exclure des adresses du DHCP','config'],
+  ['I','srv','ip dhcp pool <LAN>','Créer un pool DHCP (puis network, default-router, dns-server)','config'],
+  ['I','srv','network <192.168.1.0> <255.255.255.0>','Réseau distribué par le pool','dhcp-config'],
+  ['I','srv','default-router <192.168.1.1>','Passerelle distribuée','dhcp-config'],
+  ['I','srv','ip helper-address <IP-serveur-DHCP>','Relayer le DHCP vers un autre réseau','config-if'],
+  ['I','srv','access-list <1> permit <192.168.1.0> <0.0.0.255>','ACL standard (masque inversé)','config'],
+  ['I','srv','ip access-group <100> in','Appliquer une ACL en entrée d\'interface','config-if'],
+  ['I','srv','ip nat inside source list <1> interface <g0/1> overload','NAT/PAT vers l\'IP de l\'interface publique','config'],
+  ['I','srv','ip nat inside','Marquer l\'interface côté LAN (ip nat outside côté WAN)','config-if'],
+  ['I','acc','enable secret <motdepasse>','Mot de passe du mode privilégié (chiffré)','config'],
+  ['I','acc','service password-encryption','Masquer les mots de passe en clair dans la configuration','config'],
+  ['I','acc','banner motd #<message>#','Bannière d\'avertissement à la connexion','config'],
+  ['I','acc','username <admin> privilege 15 secret <motdepasse>','Créer un compte local','config'],
+  ['I','acc','line vty 0 4','Configurer les accès distants (puis transport input ssh et login local)','config'],
+  ['I','acc','line console 0','Configurer l\'accès console (puis password et login)','config'],
+  ['I','acc','ip domain-name <exemple.local>','Nom de domaine (requis pour générer les clés SSH)','config'],
+  ['I','acc','crypto key generate rsa modulus 2048','Générer les clés pour SSH','config'],
+  ['I','acc','ip ssh version 2','Forcer SSH version 2','config'],
+  ['I','save','copy running-config startup-config','Enregistrer la configuration (abrégé : wr)'],
+  ['I','save','copy running-config tftp:','Sauvegarder la configuration sur un serveur TFTP'],
+  ['I','save','erase startup-config','Effacer la configuration enregistrée (puis reload)'],
+  ['I','save','reload','Redémarrer l\'équipement'],
+
+  // ===================== EXÉCUTER (Win+R) =====================
+  ['R','con','services.msc','Services Windows'],
+  ['R','con','compmgmt.msc','Gestion de l\'ordinateur'],
+  ['R','con','devmgmt.msc','Gestionnaire de périphériques'],
+  ['R','con','diskmgmt.msc','Gestion des disques'],
+  ['R','con','eventvwr.msc','Observateur d\'événements'],
+  ['R','con','taskschd.msc','Planificateur de tâches'],
+  ['R','con','lusrmgr.msc','Utilisateurs et groupes locaux','Windows Pro'],
+  ['R','con','gpedit.msc','Éditeur de stratégie de groupe locale','Windows Pro'],
+  ['R','con','secpol.msc','Stratégie de sécurité locale','Windows Pro'],
+  ['R','con','certmgr.msc','Certificats de l\'utilisateur'],
+  ['R','con','wf.msc','Pare-feu Windows avec fonctions avancées'],
+  ['R','con','fsmgmt.msc','Dossiers partagés et sessions ouvertes'],
+  ['R','con','printmanagement.msc','Gestion de l\'impression','Windows Pro'],
+  ['R','con','dsa.msc','Utilisateurs et ordinateurs Active Directory','AD'],
+  ['R','con','gpmc.msc','Gestion des stratégies de groupe du domaine','AD'],
+  ['R','con','dnsmgmt.msc','Console DNS','AD'],
+  ['R','con','dhcpmgmt.msc','Console DHCP','AD'],
+  ['R','con','ncpa.cpl','Connexions réseau (cartes)'],
+  ['R','con','appwiz.cpl','Programmes et fonctionnalités (désinstaller)'],
+  ['R','con','sysdm.cpl','Propriétés système (nom, domaine, variables d\'environnement)'],
+  ['R','con','firewall.cpl','Pare-feu Windows'],
+  ['R','con','powercfg.cpl','Options d\'alimentation'],
+  ['R','con','control','Panneau de configuration'],
+  ['R','con','msconfig','Configuration du système (démarrage, mode sans échec)'],
+  ['R','con','regedit','Éditeur du registre'],
+  ['R','con','taskmgr','Gestionnaire des tâches'],
+  ['R','con','resmon','Moniteur de ressources'],
+  ['R','con','perfmon','Analyseur de performances'],
+  ['R','con','msinfo32','Informations système détaillées'],
+  ['R','con','dxdiag','Diagnostic DirectX (carte graphique, son)'],
+  ['R','con','cleanmgr','Nettoyage de disque'],
+  ['R','con','mstsc','Bureau à distance (RDP)'],
+  ['R','con','cmd','Invite de commandes (Ctrl+Maj+Entrée pour l\'ouvrir en administrateur)'],
+  ['R','con','powershell','PowerShell'],
+  ['R','dir','%appdata%','Données d\'application de l\'utilisateur (Roaming)'],
+  ['R','dir','%localappdata%','Données d\'application locales'],
+  ['R','dir','%temp%','Fichiers temporaires de l\'utilisateur'],
+  ['R','dir','shell:startup','Programmes lancés à l\'ouverture de session'],
+  ['R','dir','\\\\<serveur>\\<partage>','Ouvrir un partage réseau'],
+
+  // ===================== RACCOURCIS =====================
+  ['K','win','Win + E','Explorateur de fichiers','Windows'],
+  ['K','win','Win + R','Boîte Exécuter','Windows'],
+  ['K','win','Win + X','Menu d\'administration rapide (gestion, terminal admin…)','Windows'],
+  ['K','win','Win + I','Paramètres','Windows'],
+  ['K','win','Win + L','Verrouiller la session','Windows'],
+  ['K','win','Win + D','Afficher le bureau','Windows'],
+  ['K','win','Win + V','Historique du presse-papiers','Windows'],
+  ['K','win','Win + Maj + S','Capture d\'une zone de l\'écran','Windows'],
+  ['K','win','Win + . (point)','Emojis et symboles','Windows'],
+  ['K','win','Win + ← / →','Ancrer la fenêtre à gauche / à droite','Windows'],
+  ['K','win','Win + Maj + ← / →','Envoyer la fenêtre sur l\'autre écran','Windows'],
+  ['K','win','Win + P','Mode d\'affichage (dupliquer, étendre…) — utile avec un vidéoprojecteur','Windows'],
+  ['K','win','Win + Tab','Vue des tâches et bureaux virtuels','Windows'],
+  ['K','win','Win + Ctrl + D','Nouveau bureau virtuel (Win + Ctrl + ← / → pour changer)','Windows'],
+  ['K','win','Ctrl + Maj + Échap','Gestionnaire des tâches directement','Windows'],
+  ['K','win','Ctrl + Alt + Suppr','Écran de sécurité (verrouiller, changer d\'utilisateur…)','Windows'],
+  ['K','win','Alt + Tab','Basculer entre les fenêtres'],
+  ['K','win','Alt + F4','Fermer la fenêtre (sur le bureau : éteindre/redémarrer)','Windows'],
+  ['K','win','F2','Renommer le fichier sélectionné','Explorateur'],
+  ['K','win','Ctrl + Maj + N','Nouveau dossier','Explorateur'],
+  ['K','win','Ctrl + L','Sélectionner la barre d\'adresse','Explorateur / navigateur'],
+  ['K','win','Ctrl + Maj + T','Rouvrir le dernier onglet fermé','Navigateur'],
+  ['K','term','Tab','Compléter une commande ou un chemin (deux fois : liste des possibilités)'],
+  ['K','term','Ctrl + C','Interrompre la commande en cours'],
+  ['K','term','Ctrl + D','Fin de saisie ; ferme le shell sur une ligne vide'],
+  ['K','term','Ctrl + R','Rechercher dans l\'historique des commandes'],
+  ['K','term','Ctrl + L','Effacer l\'écran (comme clear)'],
+  ['K','term','Ctrl + A / Ctrl + E','Aller au début / à la fin de la ligne'],
+  ['K','term','Ctrl + U','Effacer la ligne avant le curseur'],
+  ['K','term','Ctrl + Z','Suspendre la commande (bg pour la relancer en arrière-plan, fg au premier plan)'],
+  ['K','term','Ctrl + Maj + C / V','Copier / coller dans la plupart des terminaux graphiques'],
+
+  // ===================== GIT =====================
+  ['G','base','git config --global user.name "<Nom>"','Définir son nom (user.email pour l\'adresse)'],
+  ['G','base','git init','Créer un dépôt dans le dossier courant'],
+  ['G','base','git clone <url>','Copier un dépôt distant'],
+  ['G','base','git status','État des fichiers (modifiés, indexés, non suivis)'],
+  ['G','base','git add <fichier>','Préparer un fichier pour le commit (git add . : tout le dossier)'],
+  ['G','base','git commit -m "<message>"','Enregistrer les changements préparés'],
+  ['G','base','git diff','Changements non encore préparés (--staged : ceux qui sont préparés)'],
+  ['G','br','git branch','Lister les branches (-a : y compris distantes)'],
+  ['G','br','git switch -c <branche>','Créer une branche et y aller'],
+  ['G','br','git switch <branche>','Changer de branche'],
+  ['G','br','git merge <branche>','Fusionner une branche dans la branche courante'],
+  ['G','br','git branch -d <branche>','Supprimer une branche fusionnée'],
+  ['G','rem','git remote -v','Dépôts distants configurés'],
+  ['G','rem','git remote add origin <url>','Associer un dépôt distant'],
+  ['G','rem','git pull','Récupérer et intégrer les changements distants'],
+  ['G','rem','git push -u origin <branche>','Envoyer une branche et la suivre (ensuite : git push)'],
+  ['G','rem','git fetch','Récupérer sans fusionner'],
+  ['G','hist','git log --oneline --graph --all','Historique compact avec les branches'],
+  ['G','hist','git restore <fichier>','Annuler les modifications non préparées d\'un fichier'],
+  ['G','hist','git restore --staged <fichier>','Retirer un fichier de la préparation'],
+  ['G','hist','git stash','Mettre de côté les modifications en cours (git stash pop pour les reprendre)'],
+  ['G','hist','git revert <commit>','Annuler un commit en créant un commit inverse (sûr sur une branche partagée)'],
+  ['G','hist','git reset --soft HEAD~1','Défaire le dernier commit en gardant les changements'],
+  ['G','hist','git tag <v1.0.0>','Étiqueter une version'],
+
+  // ===================== DOCKER =====================
+  ['D','ctr','docker ps -a','Conteneurs (y compris arrêtés)'],
+  ['D','ctr','docker run -d --name <nom> -p <8080>:<80> <image>','Lancer un conteneur en arrière-plan avec un port publié'],
+  ['D','ctr','docker run -it --rm <image> sh','Conteneur interactif jetable'],
+  ['D','ctr','docker exec -it <conteneur> sh','Ouvrir un shell dans un conteneur qui tourne (bash si disponible)'],
+  ['D','ctr','docker logs -f <conteneur>','Logs en direct'],
+  ['D','ctr','docker stop <conteneur>','Arrêter (docker start pour relancer)'],
+  ['D','ctr','docker rm <conteneur>','Supprimer un conteneur arrêté'],
+  ['D','ctr','docker inspect <conteneur>','Détails : IP, volumes, variables…'],
+  ['D','ctr','docker stats','Consommation CPU / mémoire en direct'],
+  ['D','img','docker images','Images locales'],
+  ['D','img','docker pull <image>:<tag>','Télécharger une image'],
+  ['D','img','docker build -t <nom>:<tag> .','Construire une image depuis le Dockerfile du dossier'],
+  ['D','img','docker rmi <image>','Supprimer une image'],
+  ['D','cmp','docker compose up -d','Démarrer les services du compose.yaml'],
+  ['D','cmp','docker compose down','Arrêter et supprimer les conteneurs du projet (-v : volumes aussi)'],
+  ['D','cmp','docker compose logs -f','Logs de tous les services'],
+  ['D','cmp','docker compose ps','État des services'],
+  ['D','mnt','docker volume ls','Volumes'],
+  ['D','mnt','docker network ls','Réseaux Docker'],
+  ['D','mnt','docker system df','Espace disque utilisé par Docker'],
+  ['D','mnt','docker system prune','Supprimer conteneurs arrêtés, réseaux inutilisés et images orphelines'],
+];
+
+/* Même tâche, quatre environnements. null = pas d'équivalent direct. */
+const EQUIV = [
+  ['Configuration IP', 'ip a', 'ipconfig /all', 'Get-NetIPConfiguration', 'show ip interface brief'],
+  ['Table de routage', 'ip r', 'route print', 'Get-NetRoute', 'show ip route'],
+  ['Tester la connectivité', 'ping -c 4 <hote>', 'ping <hote>', 'Test-Connection <hote>', 'ping <hote>'],
+  ['Chemin réseau', 'traceroute <hote>', 'tracert <hote>', 'Test-NetConnection <hote> -TraceRoute', 'traceroute <hote>'],
+  ['Requête DNS', 'dig <domaine>', 'nslookup <domaine>', 'Resolve-DnsName <domaine>', null],
+  ['Vider le cache DNS', 'resolvectl flush-caches', 'ipconfig /flushdns', 'Clear-DnsClientCache', null],
+  ['Table ARP', 'ip neigh', 'arp -a', 'Get-NetNeighbor', 'show arp'],
+  ['Ports en écoute', 'ss -tulpn', 'netstat -ano', 'Get-NetTCPConnection -State Listen', null],
+  ['Tester un port TCP', 'nc -zv <hote> <port>', null, 'Test-NetConnection <hote> -Port <port>', 'telnet <hote> <port>'],
+  ['Connexion à distance', 'ssh <utilisateur>@<hote>', 'ssh <utilisateur>@<hote>', 'Enter-PSSession <pc>', 'ssh -l <utilisateur> <hote>'],
+  ['Nom de la machine', 'hostname', 'hostname', '$env:COMPUTERNAME', 'show running-config | include hostname'],
+  ['Infos système', 'uname -a', 'systeminfo', 'Get-ComputerInfo', 'show version'],
+  ['Processus', 'ps aux', 'tasklist', 'Get-Process', 'show processes cpu'],
+  ['Arrêter un processus', 'kill <PID>', 'taskkill /PID <PID> /F', 'Stop-Process -Id <PID>', null],
+  ['Services', 'systemctl list-units --type=service', 'sc query', 'Get-Service', null],
+  ['Redémarrer un service', 'systemctl restart <service>', 'net stop <service> && net start <service>', 'Restart-Service <service>', null],
+  ['Journaux', 'journalctl -xe', 'wevtutil qe System /c:20 /rd:true /f:text', 'Get-WinEvent -LogName System -MaxEvents 20', 'show logging'],
+  ['Lister un dossier', 'ls -la', 'dir /a', 'Get-ChildItem -Force', 'dir flash:'],
+  ['Afficher un fichier', 'cat <fichier>', 'type <fichier>', 'Get-Content <fichier>', 'more flash:<fichier>'],
+  ['Chercher du texte', 'grep -rn "<texte>" .', 'findstr /s /n "<texte>" *.*', 'Select-String -Path * -Pattern "<texte>"', 'show running-config | include <texte>'],
+  ['Copier', 'cp -r <source> <destination>', 'robocopy <source> <destination> /e', 'Copy-Item <source> <destination> -Recurse', 'copy <source> <destination>'],
+  ['Supprimer', 'rm -r <chemin>', 'rmdir /s /q <chemin>', 'Remove-Item <chemin> -Recurse', 'delete flash:<fichier>'],
+  ['Espace disque', 'df -h', 'fsutil volume diskfree C:', 'Get-Volume', 'show flash:'],
+  ['Utilisateur courant', 'whoami', 'whoami', 'whoami', 'show users'],
+  ['Comptes locaux', 'getent passwd', 'net user', 'Get-LocalUser', 'show running-config | include username'],
+  ['Empreinte SHA-256', 'sha256sum <fichier>', 'certutil -hashfile <fichier> SHA256', 'Get-FileHash <fichier>', null],
+  ['Variables d\'environnement', 'env', 'set', 'Get-ChildItem Env:', null],
+  ['Historique des commandes', 'history', 'doskey /history', 'Get-History', 'show history'],
+  ['Redémarrer', 'reboot', 'shutdown /r /t 0', 'Restart-Computer', 'reload'],
+  ['Éteindre', 'shutdown -h now', 'shutdown /s /t 0', 'Stop-Computer', null],
+  ['Effacer l\'écran', 'clear', 'cls', 'Clear-Host', null],
+  ['Aide', 'man <commande>', '<commande> /?', 'Get-Help <commande>', '?'],
+];
+const EQ_COLS = ['L', 'C', 'P', 'I'];
+
+/* ------------------------------------------------------------------ */
+const state = { env: 'all', theme: 'all', q: '' };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const PH = /&lt;([^&<>]+?)&gt;/g;
+const renderCmd = (c) => esc(c).replace(PH, '<span class="ph">$1</span>');
+const plainCmd = (c) => c.replace(/<([^<>]+?)>/g, '$1');
+
+const ITEMS = CMDS.map(([env, theme, cmd, desc, ctx], i) => ({
+  i, env, theme, cmd, desc, ctx: ctx || '',
+  hay: norm([cmd, desc, ctx || '', THEMES[theme], ENVS[env].label].join(' ')),
+}));
+const EQ_ITEMS = EQUIV.map((r) => ({ row: r, hay: norm(r.filter(Boolean).join(' ')) }));
+
+function tokens() { return norm(state.q).split(/\s+/).filter(Boolean); }
+function match(hay, toks) { return toks.every((t) => hay.includes(t)); }
+
+function copyText(text, el) {
+  const done = () => { el.classList.add('ok'); const t = el.textContent; if (el.tagName === 'BUTTON') el.textContent = 'Copié ✓'; setTimeout(() => { el.classList.remove('ok'); if (el.tagName === 'BUTTON') el.textContent = t; }, 1200); };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { /* rien */ }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+}
+
+function renderEnvs() {
+  const toks = tokens();
+  const count = (k) => ITEMS.filter((it) => (k === 'all' || it.env === k) && match(it.hay, toks)).length;
+  const btn = (k, label) => `<button type="button" class="chip" data-env="${k}" aria-pressed="${state.env === k}">${label}<span class="n">${k === 'eq' ? EQ_ITEMS.filter((e) => match(e.hay, toks)).length : count(k)}</span></button>`;
+  $('envs').innerHTML = btn('all', 'Tous') + Object.keys(ENVS).map((k) => btn(k, ENVS[k].icon + ' ' + ENVS[k].label)).join('') + btn('eq', '⇄ Équivalences');
+}
+
+function renderThemes() {
+  if (state.env === 'eq') { $('themes').innerHTML = ''; return; }
+  const toks = tokens();
+  const inEnv = ITEMS.filter((it) => state.env === 'all' || it.env === state.env);
+  const present = [...new Set(inEnv.map((it) => it.theme))];
+  if (state.theme !== 'all' && !present.includes(state.theme)) state.theme = 'all';
+  const n = (t) => inEnv.filter((it) => (t === 'all' || it.theme === t) && match(it.hay, toks)).length;
+  $('themes').innerHTML = [['all', 'Tous les thèmes'], ...present.map((t) => [t, THEMES[t]])]
+    .map(([k, l]) => `<button type="button" class="chip" data-theme="${k}" aria-pressed="${state.theme === k}">${esc(l)}<span class="n">${n(k)}</span></button>`).join('');
+}
+
+function rowHtml(it, showEnv) {
+  return `<div class="row"><div class="cmdcell"><code class="cmd">${renderCmd(it.cmd)}</code>` +
+    `<button type="button" class="copy" data-i="${it.i}" title="Copier la commande">Copier</button></div>` +
+    `<div class="desc">${showEnv ? `<span class="env-tag">${ENVS[it.env].icon}</span>` : ''}${esc(it.desc)}` +
+    `${it.ctx ? `<span class="ctx">${esc(it.ctx)}</span>` : ''}</div></div>`;
+}
+
+function renderList() {
+  const toks = tokens();
+  if (state.env === 'eq') {
+    const rows = EQ_ITEMS.filter((e) => match(e.hay, toks));
+    $('count').textContent = `${rows.length} tâche${rows.length > 1 ? 's' : ''} · cliquez sur une commande pour la copier`;
+    if (!rows.length) { $('list').innerHTML = '<div class="empty">Aucune tâche ne correspond.</div>'; return; }
+    $('list').innerHTML = '<div class="eq-wrap"><table class="eq"><thead><tr><th>Tâche</th>' +
+      EQ_COLS.map((k) => `<th>${ENVS[k].icon} ${esc(ENVS[k].label)}</th>`).join('') + '</tr></thead><tbody>' +
+      rows.map((e) => '<tr><td>' + esc(e.row[0]) + '</td>' + e.row.slice(1).map((c) => c
+        ? `<td><code data-copy="${esc(plainCmd(c))}" title="Cliquer pour copier">${renderCmd(c)}</code></td>`
+        : '<td class="none">—</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    return;
+  }
+  const items = ITEMS.filter((it) => (state.env === 'all' || it.env === state.env)
+    && (state.theme === 'all' || it.theme === state.theme) && match(it.hay, toks));
+  $('count').textContent = `${items.length} commande${items.length > 1 ? 's' : ''}`;
+  if (!items.length) { $('list').innerHTML = '<div class="empty">Aucune commande ne correspond. Essayez un autre mot ou « Tous ».</div>'; return; }
+  // Regroupement : par environnement si « Tous », sinon par thème.
+  const byEnv = state.env === 'all';
+  const groups = new Map();
+  for (const it of items) {
+    const key = byEnv ? it.env : it.theme;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(it);
+  }
+  $('list').innerHTML = [...groups].map(([key, list]) => {
+    const title = byEnv ? `${ENVS[key].icon} ${esc(ENVS[key].label)}` : esc(THEMES[key]);
+    return `<section class="group"><h3 class="group-title">${title}<span class="n">${list.length}</span></h3>` +
+      `<div class="rows">${list.map((it) => rowHtml(it, false)).join('')}</div></section>`;
+  }).join('');
+}
+
+function render() { renderEnvs(); renderThemes(); renderList(); }
+
+$('q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+$('envs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-env]'); if (!b) return;
+  state.env = b.dataset.env; state.theme = 'all'; render();
+});
+$('themes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-theme]'); if (!b) return;
+  state.theme = b.dataset.theme; render();
+});
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('.copy');
+  if (b) { copyText(plainCmd(ITEMS[+b.dataset.i].cmd), b); return; }
+  const c = e.target.closest('code[data-copy]');
+  if (c) copyText(c.dataset.copy, c);
+});
+
+render();
+</script>

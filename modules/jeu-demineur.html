@@ -1,0 +1,227 @@
+<!--
+title: Démineur
+category: jeu
+description: Le Démineur classique : découvrez toutes les cases sans mine en vous aidant des chiffres indiquant les mines voisines. Marquez les mines d'un drapeau. Trois niveaux de difficulté.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .bar{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .stat{ font-family:var(--mono); font-size:14px; color:var(--text-dim); display:flex; gap:16px; }
+  .stat b{ color:var(--amber); }
+  select{ background:var(--bg); border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:7px; font-size:13px; }
+
+  .toolbar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  button.act{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px; }
+  button.act.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  .flagtog{ display:flex; align-items:center; gap:7px; font-size:13px; cursor:pointer; user-select:none; }
+  .flagtog input{ accent-color:var(--amber); }
+
+  .grid-box{ overflow:auto; background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:8px; display:inline-block; max-width:100%; }
+  .grid{ display:grid; gap:2px; }
+  .cell{ width:30px; height:30px; border:none; border-radius:4px; font-family:var(--mono); font-weight:700; font-size:15px;
+         display:flex; align-items:center; justify-content:center; cursor:pointer; background:var(--bg-panel-2); color:var(--text);
+         user-select:none; }
+  .cell.hidden{ background:color-mix(in srgb, var(--teal) 22%, var(--bg-panel-2)); }
+  .cell.hidden:hover{ background:color-mix(in srgb, var(--teal) 34%, var(--bg-panel-2)); }
+  .cell.open{ background:var(--bg); cursor:default; }
+  .cell.open.num{ cursor:pointer; }
+  .cell.open.num:hover{ background:color-mix(in srgb, var(--amber) 16%, var(--bg)); }
+  .cell.mine{ background:var(--red); }
+  .cell.flag{ background:color-mix(in srgb, var(--amber) 26%, var(--bg-panel-2)); }
+  .c1{color:#4a90e2}.c2{color:#37b24d}.c3{color:#e5484d}.c4{color:#8b5cf6}.c5{color:#d97706}.c6{color:#0ea5e9}.c7{color:var(--text)}.c8{color:var(--text-dim)}
+
+  .status{ margin-top:12px; text-align:center; font-size:15px; font-weight:600; min-height:22px; }
+  .status.win{ color:var(--green); } .status.lose{ color:var(--red); }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.65; }
+</style>
+
+<h2>💣 Démineur</h2>
+
+<div class="bar">
+  <div class="stat"><span>🚩 <b id="mines">0</b></span><span>⏱ <b id="time">0</b>s</span></div>
+  <select id="level" onchange="newGame()">
+    <option value="9,9,10" selected>Débutant — 9×9, 10 mines</option>
+    <option value="12,12,22">Intermédiaire — 12×12, 22 mines</option>
+    <option value="16,16,40">Expert — 16×16, 40 mines</option>
+  </select>
+</div>
+
+<div class="toolbar">
+  <button class="act" onclick="newGame()">🙂 Nouvelle partie</button>
+  <label class="flagtog"><input type="checkbox" id="flagMode"> 🚩 Mode drapeau (mobile)</label>
+  <span style="font-size:12px; color:var(--text-dim);">Clic droit = drapeau</span>
+</div>
+
+<div class="grid-box"><div class="grid" id="grid"></div></div>
+<div class="status" id="status"></div>
+
+<details class="doc">
+  <summary>📖 Comment jouer</summary>
+  <div class="doc-body">
+    <p>Le plateau cache des <b>mines</b>. <b>Cliquez</b> sur une case pour la découvrir :</p>
+    <ul>
+      <li>Si elle contient une mine, la partie est perdue.</li>
+      <li>Sinon, un <b>chiffre</b> indique combien de mines se trouvent parmi les 8 cases
+      voisines. Une case vide (0) ouvre automatiquement ses voisines.</li>
+    </ul>
+    <p>Déduisez la position des mines grâce aux chiffres et <b>marquez-les d'un drapeau</b>
+    (clic droit, ou activez le « mode drapeau » puis touchez la case sur mobile). Vous
+    <b>gagnez</b> quand toutes les cases sans mine sont découvertes. La première case
+    cliquée n'est jamais une mine.</p>
+
+    <h3 style="font-size:14px; margin:14px 0 6px;">L'accord : ouvrir plusieurs cases d'un coup</h3>
+    <p>Quand un <b>chiffre</b> est entouré d'<b>autant de drapeaux</b> qu'il l'indique,
+    toutes ses autres cases voisines sont forcément sûres. Plutôt que de les cliquer une
+    à une, faites l'<b>accord</b> :</p>
+    <ul>
+      <li><b>clic gauche sur le chiffre</b> lui-même, ou</li>
+      <li><b>clic molette</b> (bouton du milieu) sur ce chiffre.</li>
+    </ul>
+    <p>Les voisines non marquées s'ouvrent alors d'un seul geste. C'est la manœuvre qui
+    rend la fin de partie fluide — un joueur expérimenté l'utilise en permanence.</p>
+    <p class="note" style="color:var(--text-dim); font-size:12.5px;">⚠️ L'accord fait
+    <b>confiance à vos drapeaux</b> : si l'un est mal placé, vous ouvrez une mine et vous
+    perdez. C'est le comportement normal du démineur, pas un défaut — l'accord accélère le
+    jeu, il ne le sécurise pas.</p>
+  </div>
+</details>
+
+<script>
+let R, C, M, board, revealed, flagged, started, over, firstClick, flagsLeft, timer, elapsed;
+const $ = id => document.getElementById(id);
+
+function newGame(){
+  const [r,c,m] = $('level').value.split(',').map(Number);
+  R=r; C=c; M=m;
+  board = Array.from({length:R}, () => Array(C).fill(0));
+  revealed = Array.from({length:R}, () => Array(C).fill(false));
+  flagged = Array.from({length:R}, () => Array(C).fill(false));
+  started=false; over=false; firstClick=true; flagsLeft=M; elapsed=0;
+  clearInterval(timer); timer=null;
+  $('time').textContent='0'; $('mines').textContent=M;
+  $('status').textContent=''; $('status').className='status';
+  render();
+}
+function placeMines(sr, sc){
+  let placed=0;
+  while(placed<M){
+    const r=Math.floor(Math.random()*R), c=Math.floor(Math.random()*C);
+    if(board[r][c]===-1) continue;
+    if(Math.abs(r-sr)<=1 && Math.abs(c-sc)<=1) continue;   // zone de sécurité autour du 1er clic
+    board[r][c]=-1; placed++;
+  }
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++){
+    if(board[r][c]===-1) continue;
+    let n=0; forNeighbors(r,c,(rr,cc)=>{ if(board[rr][cc]===-1) n++; });
+    board[r][c]=n;
+  }
+}
+function forNeighbors(r,c,fn){
+  for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){
+    if(dr===0&&dc===0) continue;
+    const rr=r+dr, cc=c+dc;
+    if(rr>=0&&rr<R&&cc>=0&&cc<C) fn(rr,cc);
+  }
+}
+function startTimer(){
+  started=true;
+  timer=setInterval(()=>{ elapsed++; $('time').textContent=elapsed; }, 1000);
+}
+function reveal(r,c){
+  if(over || revealed[r][c] || flagged[r][c]) return;
+  if(firstClick){ placeMines(r,c); firstClick=false; startTimer(); }
+  revealed[r][c]=true;
+  if(board[r][c]===-1){ lose(); return; }
+  if(board[r][c]===0) forNeighbors(r,c,(rr,cc)=>{ if(!revealed[rr][cc]) reveal(rr,cc); });
+  checkWin();
+}
+/* Accord (« chording ») : sur un chiffre déjà découvert dont le nombre de
+   drapeaux voisins correspond, on ouvre d'un coup toutes les cases voisines
+   non marquées. C'est la manœuvre qui rend le jeu fluide en fin de partie.
+   ⚠️ Si un drapeau est mal placé, l'accord ouvre une mine et fait perdre :
+   c'est le comportement attendu du démineur classique. */
+function chord(r,c){
+  if(over || !revealed[r][c] || board[r][c]<=0) return;
+  let flags=0, hidden=[];
+  forNeighbors(r,c,(rr,cc)=>{
+    if(flagged[rr][cc]) flags++;
+    else if(!revealed[rr][cc]) hidden.push([rr,cc]);
+  });
+  if(flags!==board[r][c] || !hidden.length) return;   // chiffre non satisfait
+  hidden.forEach(([rr,cc])=>{ if(!over) reveal(rr,cc); });
+  render();
+}
+function toggleFlag(r,c){
+  if(over || revealed[r][c]) return;
+  flagged[r][c]=!flagged[r][c];
+  flagsLeft += flagged[r][c] ? -1 : 1;
+  $('mines').textContent=flagsLeft;
+  render();
+}
+function lose(){
+  over=true; clearInterval(timer);
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++) if(board[r][c]===-1) revealed[r][c]=true;
+  $('status').textContent='💥 Perdu ! Cliquez sur « Nouvelle partie ».';
+  $('status').className='status lose';
+  render();
+}
+function checkWin(){
+  let hiddenSafe=0;
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++) if(board[r][c]!==-1 && !revealed[r][c]) hiddenSafe++;
+  if(hiddenSafe===0){
+    over=true; clearInterval(timer);
+    $('status').textContent='🎉 Gagné en '+elapsed+'s !';
+    $('status').className='status win';
+  }
+  render();
+}
+function render(){
+  const g=$('grid');
+  g.style.gridTemplateColumns=`repeat(${C}, 30px)`;
+  let html='';
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++){
+    if(revealed[r][c]){
+      // data-r/data-c aussi sur les cases ouvertes : elles sont cliquables
+      // pour l'accord (révéler les voisins d'un chiffre déjà satisfait).
+      if(board[r][c]===-1) html+=`<div class="cell mine">💣</div>`;
+      else if(board[r][c]===0) html+=`<div class="cell open"></div>`;
+      else html+=`<div class="cell open num c${board[r][c]}" data-r="${r}" data-c="${c}">${board[r][c]}</div>`;
+    } else {
+      html+=`<div class="cell hidden${flagged[r][c]?' flag':''}" data-r="${r}" data-c="${c}">${flagged[r][c]?'🚩':''}</div>`;
+    }
+  }
+  g.innerHTML=html;
+}
+$('grid').addEventListener('click', e=>{
+  const el=e.target.closest('.cell'); if(!el||el.dataset.r===undefined) return;
+  const r=+el.dataset.r, c=+el.dataset.c;
+  if(revealed[r][c]) chord(r,c);                     // clic sur un chiffre = accord
+  else if($('flagMode').checked) toggleFlag(r,c);
+  else reveal(r,c);
+  render();
+});
+// Clic molette : accord également, où que se trouve le curseur sur le chiffre.
+// auxclick est l'événement standard pour les boutons non primaires.
+$('grid').addEventListener('auxclick', e=>{
+  if(e.button!==1) return;
+  const el=e.target.closest('.cell'); if(!el||el.dataset.r===undefined) return;
+  e.preventDefault();
+  chord(+el.dataset.r, +el.dataset.c);
+});
+// Empêche le défilement automatique déclenché par le bouton du milieu.
+$('grid').addEventListener('mousedown', e=>{ if(e.button===1) e.preventDefault(); });
+$('grid').addEventListener('contextmenu', e=>{
+  e.preventDefault();
+  const el=e.target.closest('.cell'); if(!el||el.dataset.r===undefined) return;
+  toggleFlag(+el.dataset.r, +el.dataset.c);
+});
+newGame();
+</script>

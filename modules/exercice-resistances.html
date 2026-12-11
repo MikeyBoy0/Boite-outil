@@ -1,0 +1,290 @@
+<!--
+title: Exercices — résistances
+category: exercice
+description: S'entraîner à lire le code des couleurs, à le retrouver depuis une valeur, et à calculer des associations série / parallèle.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .bar{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .score{ font-family:var(--mono); font-size:13px; color:var(--text-dim); }
+  .score strong{ color:var(--amber); font-size:15px; }
+
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tab{ padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text-dim);
+        font-size:13px; font-weight:600; cursor:pointer; }
+  .tab.active{ background:var(--amber); color:#0c1420; border-color:var(--amber); }
+
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  .caption{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); margin-bottom:10px; }
+  .prompt{ font-size:15px; font-weight:600; line-height:1.5; }
+  .prompt em{ color:var(--amber); font-style:normal; }
+  .hint{ font-size:12.5px; color:var(--text-dim); line-height:1.55; margin-top:10px; }
+
+  .res{ display:flex; align-items:center; justify-content:center; margin:18px 0; }
+  .body{ display:flex; align-items:center; gap:7px; padding:0 16px; height:62px;
+         border-radius:10px; background:#d9c08a; border:1px solid #00000033; }
+  .lead{ width:26px; height:3px; background:var(--text-dim); }
+  .band{ width:11px; height:100%; border-radius:1px; box-shadow:0 0 0 1px #00000022 inset; }
+  .band.gap{ margin-left:14px; }
+
+  .circuit{ font-family:var(--mono); font-size:15px; text-align:center; margin:18px 0; color:var(--teal); line-height:2; }
+  .circuit .op{ color:var(--text-dim); }
+
+  input[type=text]{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
+                    padding:12px 14px; border-radius:8px; font-size:16px; font-family:var(--mono); }
+  select{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
+          padding:9px 12px; border-radius:8px; font-size:13.5px; font-family:var(--mono); }
+  .field label{ display:block; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+                color:var(--text-dim); margin-bottom:5px; font-family:var(--mono); }
+  .bandsel{ display:flex; gap:10px; flex-wrap:wrap; }
+  .bandsel .field{ flex:1; min-width:112px; }
+
+  button{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:10px 20px;
+          border-radius:8px; cursor:pointer; font-size:14px; }
+  button:hover{ opacity:.88; }
+  button.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  button:disabled{ opacity:.45; cursor:default; }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+
+  .verdict{ margin-top:14px; padding:12px 16px; border-radius:8px; font-size:13.5px; line-height:1.6; display:none; }
+  .verdict.win{ display:block; border:1px solid var(--green); color:var(--green); }
+  .verdict.lose{ display:block; border:1px solid var(--red); color:var(--red); }
+  .verdict .why{ color:var(--text-dim); display:block; margin-top:6px; }
+  .val{ font-family:var(--mono); color:var(--teal); font-weight:600; }
+  .sw{ display:inline-block; width:12px; height:12px; border-radius:3px; box-shadow:0 0 0 1px #00000033; vertical-align:-2px; margin-right:5px; }
+</style>
+
+<h2>🎚️ Exercices — résistances</h2>
+
+<div class="bar">
+  <div class="tabs">
+    <button class="tab active" data-k="lire"    onclick="setKind('lire')">Lire le code couleur</button>
+    <button class="tab" data-k="ecrire"  onclick="setKind('ecrire')">Trouver le code couleur</button>
+    <button class="tab" data-k="assoc"   onclick="setKind('assoc')">Association série / parallèle</button>
+  </div>
+  <div class="score">Réussis : <strong id="sOk">0</strong> / <span id="sTot">0</span> · série : <strong id="sStreak">0</strong></div>
+</div>
+
+<div class="panel">
+  <div class="caption" id="cap">Exercice</div>
+  <div class="prompt" id="prompt">—</div>
+
+  <div class="res" id="resZone"><span class="lead"></span><div class="body" id="resBody"></div><span class="lead"></span></div>
+  <div class="circuit" id="circuitZone" style="display:none;"></div>
+
+  <div id="answerZone">
+    <input type="text" id="answer" placeholder="Ex: 4.7k  ·  4k7  ·  4700" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="bandZone" style="display:none;"><div class="bandsel" id="bandSelects"></div></div>
+
+  <div class="hint" id="hint"></div>
+
+  <div class="actions">
+    <button id="btnCheck" onclick="check()">Valider</button>
+    <button class="ghost" onclick="nextChallenge()">Exercice suivant →</button>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+</div>
+
+<script>
+/* Couleurs physiques des anneaux — données du composant, pas du thème
+   (voir le module « Résistances — code couleur et associations », dont ce
+   fichier reprend volontairement les tables : un module sandboxé ne peut
+   rien importer, toute correction doit être reportée dans les deux). */
+const COLORS = [
+  { name:'Noir',   hex:'#1b1b1b', digit:0, mult:1,     tol:null },
+  { name:'Marron', hex:'#7a4a1e', digit:1, mult:10,    tol:1    },
+  { name:'Rouge',  hex:'#c62828', digit:2, mult:100,   tol:2    },
+  { name:'Orange', hex:'#ef6c00', digit:3, mult:1e3,   tol:null },
+  { name:'Jaune',  hex:'#f9d423', digit:4, mult:1e4,   tol:null },
+  { name:'Vert',   hex:'#2e7d32', digit:5, mult:1e5,   tol:0.5  },
+  { name:'Bleu',   hex:'#1565c0', digit:6, mult:1e6,   tol:0.25 },
+  { name:'Violet', hex:'#6a1b9a', digit:7, mult:1e7,   tol:0.1  },
+  { name:'Gris',   hex:'#757575', digit:8, mult:1e8,   tol:0.05 },
+  { name:'Blanc',  hex:'#f5f5f5', digit:9, mult:1e9,   tol:null },
+  { name:'Or',     hex:'#c9a227', digit:null, mult:0.1,  tol:5  },
+  { name:'Argent', hex:'#b0b0b0', digit:null, mult:0.01, tol:10 },
+];
+const byName = n => COLORS.find(c => c.name === n);
+const E24 = [10,11,12,13,15,16,18,20,22,24,27,30,33,36,39,43,47,51,56,62,68,75,82,91];
+const E12 = [10,12,15,18,22,27,33,39,47,56,68,82];
+
+function randInt(n) {
+  const limit = Math.floor(0xFFFFFFFF / n) * n;
+  const buf = new Uint32Array(1);
+  let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+  return v % n;
+}
+const pick = a => a[randInt(a.length)];
+
+function fmtOhm(v) {
+  if (!isFinite(v)) return '—';
+  if (v === 0) return '0 Ω';
+  for (const [f, u] of [[1e9,'GΩ'],[1e6,'MΩ'],[1e3,'kΩ'],[1,'Ω'],[1e-3,'mΩ']]) {
+    if (Math.abs(v) >= f) return `${parseFloat((v / f).toPrecision(4)).toLocaleString('fr-FR')} ${u}`;
+  }
+  return v.toExponential(2) + ' Ω';
+}
+function parseOhm(s) {
+  if (!s) return NaN;
+  let t = String(s).trim().replace(/\s|Ω|ohms?/gi, '').replace(',', '.');
+  const mult = { r:1, k:1e3, m:1e6, g:1e9 };
+  let m = t.match(/^(\d+)([rkmg])(\d+)$/i);
+  if (m) return parseFloat(m[1] + '.' + m[3]) * mult[m[2].toLowerCase()];
+  m = t.match(/^(\d*\.?\d+)\s*([rkmg])?$/i);
+  if (m) return parseFloat(m[1]) * (m[2] ? mult[m[2].toLowerCase()] : 1);
+  return NaN;
+}
+
+function drawBands(names, container) {
+  const n = names.length;
+  container.innerHTML = names.map((name, i) => {
+    const c = byName(name);
+    return `<div class="band${i === n - 1 ? ' gap' : ''}" style="background:${c.hex}"></div>`;
+  }).join('');
+}
+
+/**
+ * Construit une résistance normalisée aléatoire (anneaux + valeur).
+ *
+ * La valeur retournée est calculée à partir des chiffres réellement
+ * dessinés, jamais de la mantisse de départ : sur 5 anneaux, les chiffres
+ * affichés sont « mant suivi d'un 0 » (ex. 47 → 470), et oublier ce
+ * facteur 10 ferait attendre une réponse dix fois trop petite.
+ */
+function randomResistor(nBands) {
+  const mant = pick(nBands === 4 ? E12 : E24);
+  const digitsNum = nBands === 5 ? mant * 10 : mant;     // 2 ou 3 chiffres significatifs
+  const exp = randInt(6) - 1;                            // multiplicateur ×0,1 → ×10^4
+  const multColor = COLORS.find(c => Math.abs(c.mult - Math.pow(10, exp)) < Math.pow(10, exp) * 1e-9);
+  const tolColor = pick(COLORS.filter(c => c.tol !== null));
+  const digits = String(digitsNum).split('').map(d => COLORS[+d].name);
+  const value = digitsNum * Math.pow(10, exp);
+  return { names: [...digits, multColor.name, tolColor.name], value, tol: tolColor.tol };
+}
+
+/* ------------------------------------------------------------------ */
+let kind = 'lire';
+let cur = null, answered = false;
+let stats = { ok: 0, total: 0, streak: 0 };
+const $ = id => document.getElementById(id);
+
+function setKind(k) {
+  kind = k;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.k === k));
+  nextChallenge();
+}
+
+function nextChallenge() {
+  answered = false;
+  $('verdict').className = 'verdict';
+  $('verdict').innerHTML = '';
+  $('btnCheck').disabled = false;
+  $('answer').value = '';
+
+  $('resZone').style.display   = (kind === 'lire' || kind === 'ecrire') ? '' : 'none';
+  $('circuitZone').style.display = kind === 'assoc' ? '' : 'none';
+  $('answerZone').style.display = kind === 'ecrire' ? 'none' : '';
+  $('bandZone').style.display   = kind === 'ecrire' ? '' : 'none';
+
+  if (kind === 'lire') {
+    const nB = pick([4, 4, 5]);
+    cur = randomResistor(nB);
+    $('cap').textContent = 'Lire le code couleur';
+    $('prompt').innerHTML = 'Quelle est la valeur nominale de cette résistance ?';
+    drawBands(cur.names, $('resBody'));
+    $('hint').innerHTML = `${nB} anneaux. Réponse acceptée sous toutes les formes : ` +
+      `<code>4700</code>, <code>4.7k</code>, <code>4k7</code>. Tolérance de saisie : ±1 %.`;
+
+  } else if (kind === 'ecrire') {
+    cur = randomResistor(4);
+    $('cap').textContent = 'Trouver le code couleur';
+    $('prompt').innerHTML = `Quels anneaux codent <em>${fmtOhm(cur.value)} ±${cur.tol} %</em> sur une résistance à 4 anneaux ?`;
+    $('resBody').innerHTML = '';
+    const roles = ['Chiffre 1', 'Chiffre 2', 'Multiplicateur', 'Tolérance'];
+    $('bandSelects').innerHTML = roles.map((role, i) => {
+      const allowed = role.startsWith('Chiffre') ? COLORS.filter(c => c.digit !== null)
+                    : role === 'Multiplicateur' ? COLORS
+                    : COLORS.filter(c => c.tol !== null);
+      return `<div class="field"><label>${role}</label>
+        <select id="bs${i}" onchange="previewBands()">
+          <option value="">—</option>
+          ${allowed.map(c => `<option value="${c.name}">${c.name}</option>`).join('')}
+        </select></div>`;
+    }).join('');
+    $('hint').textContent = 'Les anneaux se dessinent au fur et à mesure de vos choix.';
+
+  } else {
+    const mode = pick(['serie', 'parallele']);
+    const n = 2 + randInt(2);                            // 2 ou 3 résistances
+    const vals = [];
+    for (let i = 0; i < n; i++) vals.push(pick(E12) * Math.pow(10, randInt(3) + 1));
+    const eq = mode === 'serie'
+      ? vals.reduce((a, b) => a + b, 0)
+      : 1 / vals.reduce((a, b) => a + 1 / b, 0);
+    cur = { mode, vals, value: eq };
+    $('cap').textContent = 'Association série / parallèle';
+    $('prompt').innerHTML = `Calculez la résistance équivalente de cette association <em>${mode === 'serie' ? 'en série' : 'en parallèle'}</em>.`;
+    $('circuitZone').innerHTML = vals.map(v => `<span class="val">${fmtOhm(v)}</span>`)
+      .join(mode === 'serie' ? ' <span class="op">—[ ]—</span> ' : ' <span class="op">//</span> ');
+    $('hint').innerHTML = mode === 'serie'
+      ? 'En série : Req = R1 + R2 + … Tolérance de saisie : ±1 %.'
+      : 'En parallèle : 1/Req = 1/R1 + 1/R2 + … Tolérance de saisie : ±1 %.';
+  }
+}
+
+function previewBands() {
+  const names = [0,1,2,3].map(i => $('bs' + i).value).filter(Boolean);
+  if (names.length) drawBands(names, $('resBody'));
+  else $('resBody').innerHTML = '';
+}
+
+function check() {
+  if (answered) return;
+  answered = true;
+  $('btnCheck').disabled = true;
+  stats.total++;
+  let won = false, why = '';
+
+  if (kind === 'ecrire') {
+    const chosen = [0,1,2,3].map(i => $('bs' + i).value);
+    won = chosen.every((c, i) => c === cur.names[i]);
+    why = 'Code attendu : ' + cur.names.map(x =>
+      `<span class="sw" style="background:${byName(x).hex}"></span>${x}`).join(' · ') +
+      `<span class="why">${fmtOhm(cur.value)} = ${byName(cur.names[0]).digit}${byName(cur.names[1]).digit} × ${byName(cur.names[2]).mult}, ` +
+      `tolérance ±${cur.tol} %.</span>`;
+  } else {
+    const given = parseOhm($('answer').value);
+    won = isFinite(given) && Math.abs(given - cur.value) <= cur.value * 0.01;
+    why = `Réponse attendue : <span class="val">${fmtOhm(cur.value)}</span>` +
+          (isFinite(given) ? ` — vous avez saisi <span class="val">${fmtOhm(given)}</span>.` : ' — saisie non comprise.');
+    if (kind === 'lire') {
+      why += `<span class="why">Anneaux : ` + cur.names.map(x =>
+        `<span class="sw" style="background:${byName(x).hex}"></span>${x}`).join(' · ') + `</span>`;
+    } else {
+      why += cur.mode === 'serie'
+        ? `<span class="why">${cur.vals.map(fmtOhm).join(' + ')} = ${fmtOhm(cur.value)}</span>`
+        : `<span class="why">1/Req = ${cur.vals.map(v => '1/' + fmtOhm(v)).join(' + ')} → Req = ${fmtOhm(cur.value)}</span>`;
+    }
+  }
+
+  if (won) { stats.ok++; stats.streak++; } else { stats.streak = 0; }
+  $('sOk').textContent = stats.ok;
+  $('sTot').textContent = stats.total;
+  $('sStreak').textContent = stats.streak;
+
+  const v = $('verdict');
+  v.className = 'verdict ' + (won ? 'win' : 'lose');
+  v.innerHTML = (won ? '✅ Correct. ' : '❌ Incorrect. ') + why;
+}
+
+$('answer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { answered ? nextChallenge() : check(); }
+});
+
+nextChallenge();
+</script>

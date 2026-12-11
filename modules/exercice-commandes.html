@@ -1,0 +1,102 @@
+<!--
+title: Exercice — Trouver la bonne commande
+category: exercice
+description: Un scénario est donné, à vous de taper la commande correcte (Linux, Windows, Cisco).
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:20px; background:var(--bg); color:var(--text); font-family:'Segoe UI',Arial,sans-serif; }
+  h2{ margin-top:0; font-size:18px; }
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:16px; }
+  .scenario{ font-size:15px; margin-bottom:6px; }
+  .cat-tag{ display:inline-block; font-size:11px; text-transform:uppercase; color:var(--amber); border:1px solid var(--line); padding:2px 8px; border-radius:999px; margin-bottom:10px; }
+  input#answer{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--teal); padding:10px 12px; border-radius:6px; font-family:'Consolas',monospace; font-size:14px; margin:10px 0; }
+  button{ background:var(--amber); border:none; color:#0c1420; font-weight:600; padding:9px 18px; border-radius:6px; cursor:pointer; }
+  button.secondary{ background:transparent; border:1px solid var(--line); color:var(--text); margin-left:8px; }
+  .feedback{ margin-top:14px; padding:10px 14px; border-radius:6px; font-size:13.5px; display:none; }
+  .feedback.correct{ background:rgba(52,209,122,0.12); border:1px solid var(--green); color:var(--green); }
+  .feedback.incorrect{ background:rgba(229,88,107,0.12); border:1px solid var(--red); color:var(--red); }
+  .score{ font-family:'Consolas',monospace; color:var(--text-dim); font-size:13px; margin-bottom:10px; }
+  .hint-btn{ background:transparent; border:none; color:var(--text-dim); text-decoration:underline; cursor:pointer; font-size:12px; padding:0; margin-left:10px; }
+</style>
+
+<h2>⌨️ Exercice — Trouver la bonne commande</h2>
+<div class="score">Score : <span id="score">0</span> / <span id="total">0</span></div>
+
+<div class="panel">
+  <div class="cat-tag" id="catTag"></div>
+  <div class="scenario" id="scenarioText"></div>
+  <input type="text" id="answer" placeholder="Tapez la commande ici..." autocomplete="off">
+  <div>
+    <button onclick="checkAnswer()">Valider</button>
+    <button class="secondary" onclick="newQuestion()">Question suivante</button>
+    <button class="hint-btn" onclick="showHint()">Indice</button>
+  </div>
+  <div id="feedback" class="feedback"></div>
+</div>
+
+<script>
+const SCENARIOS = [
+  {cat:"Linux", text:"Vous voulez afficher les 3 dernières lignes du fichier /var/log/syslog en continu (suivi en direct).", answer:"tail -f /var/log/syslog", hint:"La commande commence par tail et utilise l'option -f"},
+  {cat:"Linux", text:"Vous voulez connaître l'espace disque disponible sur toutes les partitions montées, en format lisible (Go/Mo).", answer:"df -h", hint:"Deux lettres, la seconde étant 'h' pour human-readable"},
+  {cat:"Linux", text:"Vous voulez donner les droits d'exécution à un fichier script.sh pour tout le monde.", answer:"chmod +x script.sh", hint:"chmod suivi de +x"},
+  {cat:"Linux", text:"Vous voulez rechercher un processus dont le nom contient 'nginx'.", answer:"ps aux | grep nginx", hint:"Combinez ps aux avec un grep via un pipe |"},
+  {cat:"Windows CMD", text:"Vous voulez afficher la configuration IP complète de toutes les interfaces réseau.", answer:"ipconfig /all", hint:"ipconfig suivi de /all"},
+  {cat:"Windows CMD", text:"Vous voulez vider le cache DNS local après une modification de zone DNS.", answer:"ipconfig /flushdns", hint:"ipconfig suivi de /flushdns"},
+  {cat:"Windows CMD", text:"Vous voulez forcer l'arrêt du processus dont le PID est 4521.", answer:"taskkill /PID 4521 /F", hint:"taskkill /PID puis le numero, puis /F pour forcer"},
+  {cat:"PowerShell", text:"Vous voulez lister tous les services Windows actuellement arrêtés.", answer:"Get-Service | Where-Object {$_.Status -eq 'Stopped'}", hint:"Get-Service, puis un filtre Where-Object sur Status"},
+  {cat:"PowerShell", text:"Vous voulez redémarrer le service nommé 'Spooler'.", answer:"Restart-Service Spooler", hint:"Restart-Service suivi du nom du service"},
+  {cat:"Cisco IOS", text:"Vous êtes en mode privilégié sur un routeur et voulez entrer en configuration globale.", answer:"configure terminal", hint:"Deux mots, souvent abrégés 'conf t'"},
+  {cat:"Cisco IOS", text:"Vous venez de configurer une interface et voulez l'activer (elle est désactivée par défaut).", answer:"no shutdown", hint:"Commence par 'no'"},
+  {cat:"Cisco IOS", text:"Vous voulez sauvegarder la configuration actuelle pour qu'elle persiste au redémarrage.", answer:"copy running-config startup-config", hint:"copy, puis running-config, puis startup-config"},
+];
+
+let current = {};
+let score = 0, total = 0;
+
+function normalize(s) {
+  return s.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function newQuestion() {
+  current = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
+  document.getElementById('catTag').textContent = current.cat;
+  document.getElementById('scenarioText').textContent = current.text;
+  document.getElementById('answer').value = '';
+  document.getElementById('feedback').style.display = 'none';
+}
+
+function showHint() {
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'block';
+  fb.className = 'feedback';
+  fb.style.background = 'rgba(245,166,35,0.1)';
+  fb.style.border = '1px solid var(--amber)';
+  fb.style.color = 'var(--amber)';
+  fb.textContent = '💡 ' + current.hint;
+}
+
+function checkAnswer() {
+  const given = normalize(document.getElementById('answer').value);
+  const expected = normalize(current.answer);
+  const isCorrect = given === expected;
+
+  total++;
+  if (isCorrect) score++;
+  document.getElementById('score').textContent = score;
+  document.getElementById('total').textContent = total;
+
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'block';
+  fb.className = 'feedback ' + (isCorrect ? 'correct' : 'incorrect');
+  fb.innerHTML = isCorrect
+    ? '✅ Correct !'
+    : `❌ Pas tout à fait. Réponse attendue : <code>${current.answer}</code>`;
+}
+
+document.getElementById('answer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkAnswer();
+});
+
+newQuestion();
+</script>

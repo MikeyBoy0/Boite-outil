@@ -1,0 +1,552 @@
+<!--
+title: Calculateur de masque avancé (IPv4)
+category: outil
+description: Analyse d'une adresse IPv4 avec le raisonnement complet : masque en binaire, ET logique bit à bit, nombre magique, broadcast, plage d'hôtes, type d'adresse et comparaison de deux IP ; découpage en sous-réseaux égaux ou VLSM par besoins, et agrégation de routes, chaque résultat étant expliqué.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin:0 0 4px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  h3{ font-size:14px; margin:22px 0 10px; }
+  .sub{ margin:0 0 14px; color:var(--text-dim); font-size:13px; line-height:1.55; }
+  .tabs{ display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .tab{ background:transparent; border:0; border-bottom:2px solid transparent; color:var(--text-dim); padding:9px 14px; cursor:pointer; font-size:14px; font-weight:600; font-family:var(--sans); margin-bottom:-1px; }
+  .tab[aria-selected="true"]{ color:var(--text); border-bottom-color:var(--amber); }
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .form{ display:flex; flex-wrap:wrap; gap:12px 14px; align-items:flex-end; }
+  .field{ display:flex; flex-direction:column; gap:5px; min-width:150px; flex:1; }
+  .field.narrow{ flex:0 1 190px; }
+  .field label, .caption{ font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); }
+  input[type=text], input[type=number], textarea, select{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:9px 11px; border-radius:8px; font-size:14px; font-family:var(--mono); }
+  input:focus, textarea:focus, select:focus{ outline:none; border-color:var(--amber); }
+  textarea{ min-height:120px; resize:vertical; line-height:1.5; }
+  button.primary{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:10px 18px; border-radius:8px; cursor:pointer; font-size:14px; font-family:var(--sans); }
+  button.primary:hover{ opacity:.88; }
+  .ghost{ background:transparent; border:1px solid var(--line); color:var(--text-dim); padding:6px 11px; border-radius:7px; cursor:pointer; font-size:12.5px; font-family:var(--sans); }
+  .ghost:hover{ color:var(--text); border-color:var(--amber); }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:9px; padding:3px; background:var(--bg); gap:2px; margin-bottom:12px; }
+  .seg button{ background:transparent; border:0; color:var(--text-dim); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; font-family:var(--sans); }
+  .seg button[aria-pressed="true"]{ background:var(--amber); color:#0c1420; font-weight:700; }
+  .err{ color:var(--red); font-size:13px; margin-top:10px; line-height:1.5; }
+  .warn{ color:var(--amber); font-size:13px; margin-top:8px; line-height:1.5; }
+  .ok{ color:var(--green); }
+  .dim{ color:var(--text-dim); }
+  code{ font-family:var(--mono); color:var(--teal); }
+  .res{ font-family:var(--mono); color:var(--amber); font-weight:700; }
+
+  .cards{ display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:14px; }
+  .card{ background:var(--bg-panel); border:1px solid var(--line); border-radius:9px; padding:9px 12px; }
+  .card .k{ font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); }
+  .card .v{ font-family:var(--mono); font-size:15px; font-weight:700; color:var(--teal); margin-top:2px; word-break:break-all; }
+  .card .v small{ font-size:11.5px; color:var(--text-dim); font-weight:400; }
+
+  .binwrap{ overflow-x:auto; }
+  table.bin{ border-collapse:separate; border-spacing:0 4px; font-family:var(--mono); }
+  table.bin th{ text-align:left; font-size:11.5px; font-weight:600; color:var(--text-dim); padding-right:14px; white-space:nowrap; font-family:var(--sans); }
+  table.bin td.dec{ padding-left:14px; color:var(--text); font-size:13px; white-space:nowrap; }
+  .oct{ display:inline-flex; gap:1px; margin-right:8px; }
+  .b{ display:inline-block; width:16px; text-align:center; font-size:13px; padding:3px 0; border-radius:3px; }
+  .b.n{ background:color-mix(in srgb, var(--amber) 16%, transparent); color:var(--amber); }
+  .b.h{ background:color-mix(in srgb, var(--teal) 14%, transparent); color:var(--teal); }
+  .b.cut{ box-shadow:inset 2px 0 0 var(--red); }
+  tr.op th{ color:var(--amber); }
+  .legend{ display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--text-dim); margin-top:6px; }
+  .sw{ display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:5px; }
+
+  ol.steps{ margin:0; padding:0; list-style:none; counter-reset:s; display:grid; gap:10px; }
+  ol.steps > li{ counter-increment:s; background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:11px 14px 11px 48px; position:relative; font-size:13.5px; line-height:1.6; }
+  ol.steps > li::before{ content:counter(s); position:absolute; left:13px; top:11px; width:24px; height:24px; border-radius:50%; background:var(--amber); color:#0c1420; font-weight:800; font-size:12.5px; display:grid; place-items:center; }
+  ol.steps b.t{ display:block; margin-bottom:3px; }
+  .calc{ display:inline-block; margin:6px 0 2px; padding:7px 11px; background:var(--bg); border:1px solid var(--line); border-radius:7px; font-family:var(--mono); font-size:12.5px; line-height:1.7; white-space:pre; overflow-x:auto; max-width:100%; }
+  .calc .hl{ color:var(--amber); font-weight:700; }
+
+  .tbl-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+  table.list{ width:100%; border-collapse:collapse; }
+  table.list th, table.list td{ padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; font-size:12.5px; white-space:nowrap; }
+  table.list th{ background:var(--bg-panel); color:var(--amber); font-family:var(--mono); font-weight:600; font-size:11px; }
+  table.list td{ font-family:var(--mono); }
+  table.list td.name{ font-family:var(--sans); font-weight:600; }
+  table.list tr.cur td{ background:color-mix(in srgb, var(--amber) 14%, transparent); }
+  table.list tr.free td{ color:var(--text-dim); font-style:italic; }
+  table.list td.why{ font-family:var(--sans); color:var(--text-dim); white-space:normal; min-width:240px; font-size:12px; }
+
+  .needs{ display:grid; gap:6px; margin:8px 0 10px; }
+  .need{ display:grid; grid-template-columns:1fr 130px 34px; gap:6px; }
+  .need button{ background:transparent; border:1px solid var(--line); color:var(--text-dim); border-radius:7px; cursor:pointer; font-size:15px; }
+  .need button:hover{ color:var(--red); border-color:var(--red); }
+  .bar{ height:14px; border-radius:7px; background:var(--bg); border:1px solid var(--line); overflow:hidden; display:flex; margin:10px 0 4px; }
+  .bar span{ height:100%; }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.6; color:var(--text-dim); }
+  .doc-body b{ color:var(--text); }
+  .doc-body table{ border-collapse:collapse; margin:6px 0; }
+  .doc-body td, .doc-body th{ border:1px solid var(--line); padding:3px 9px; font-family:var(--mono); font-size:12px; }
+</style>
+
+<h2>🧠 Calculateur de masque avancé (IPv4)</h2>
+<p class="sub">Chaque résultat est accompagné du raisonnement : conversions binaires, opérations logiques et choix des masques.</p>
+
+<div class="tabs" role="tablist">
+  <button type="button" class="tab" role="tab" data-tab="ana" aria-selected="true">🔍 Analyser une adresse</button>
+  <button type="button" class="tab" role="tab" data-tab="cut" aria-selected="false">✂️ Découper un réseau</button>
+  <button type="button" class="tab" role="tab" data-tab="agg" aria-selected="false">🧩 Agréger des réseaux</button>
+</div>
+
+<!-- ============================== ANALYSE -->
+<section id="p-ana">
+  <form class="panel form" id="f-ana">
+    <div class="field"><label for="a-ip">Adresse IP (ou IP/CIDR)</label><input type="text" id="a-ip" value="192.168.10.77" spellcheck="false" autocomplete="off"></div>
+    <div class="field narrow"><label for="a-mask">Masque (/26 ou 255.255.255.192)</label><input type="text" id="a-mask" value="/26" spellcheck="false" autocomplete="off"></div>
+    <div class="field narrow"><label for="a-ip2">Comparer avec (facultatif)</label><input type="text" id="a-ip2" placeholder="192.168.10.130" spellcheck="false" autocomplete="off"></div>
+    <button class="primary" type="submit">Analyser</button>
+  </form>
+  <div id="o-ana"></div>
+</section>
+
+<!-- ============================== DÉCOUPAGE -->
+<section id="p-cut" hidden>
+  <div class="seg" id="cut-mode" role="group" aria-label="Méthode de découpage">
+    <button type="button" data-m="vlsm" aria-pressed="true">Selon les besoins (VLSM)</button>
+    <button type="button" data-m="eq" aria-pressed="false">En N sous-réseaux égaux</button>
+  </div>
+  <form class="panel" id="f-cut">
+    <div class="form">
+      <div class="field"><label for="c-net">Réseau à découper</label><input type="text" id="c-net" value="192.168.1.0/24" spellcheck="false" autocomplete="off"></div>
+      <div class="field narrow" id="c-n-wrap" hidden><label for="c-n">Nombre de sous-réseaux</label><input type="number" id="c-n" value="6" min="1" max="65536"></div>
+    </div>
+    <div id="c-needs-wrap">
+      <div class="caption" style="margin-top:12px">Besoins (nom et nombre d'hôtes)</div>
+      <div class="needs" id="needs"></div>
+      <button type="button" class="ghost" id="add-need">+ Ajouter un besoin</button>
+    </div>
+    <div style="margin-top:12px"><button class="primary" type="submit">Calculer le plan d'adressage</button></div>
+  </form>
+  <div id="o-cut"></div>
+</section>
+
+<!-- ============================== AGRÉGATION -->
+<section id="p-agg" hidden>
+  <form class="panel" id="f-agg">
+    <label for="g-list" class="caption">Réseaux à résumer (un par ligne, notation CIDR)</label>
+    <textarea id="g-list" spellcheck="false">172.16.0.0/24
+172.16.1.0/24
+172.16.2.0/24
+172.16.3.0/24</textarea>
+    <div style="margin-top:10px"><button class="primary" type="submit">Trouver la route agrégée</button></div>
+  </form>
+  <div id="o-agg"></div>
+</section>
+
+<details class="doc">
+  <summary>📖 Rappels : masque, CIDR et méthode de calcul</summary>
+  <div class="doc-body">
+    <p><b>Une adresse IPv4</b> = 32 bits, écrits en 4 octets décimaux. Le <b>masque</b> indique quels bits désignent le
+    <b>réseau</b> (bits à 1, toujours à gauche et contigus) et lesquels désignent l'<b>hôte</b> (bits à 0). La notation
+    <b>CIDR /n</b> donne simplement le nombre de bits à 1.</p>
+    <p><b>Adresse réseau</b> = IP <b>ET</b> masque (les bits d'hôte passent à 0). <b>Broadcast</b> = réseau <b>OU</b> masque
+    inverse (les bits d'hôte passent à 1). <b>Hôtes utilisables</b> = 2<sup>bits d'hôte</sup> − 2 (on retire réseau et
+    broadcast), sauf /31 (liaison point à point, 2 adresses utilisables) et /32 (un seul hôte).</p>
+    <p><b>Méthode rapide du nombre magique</b> : dans l'octet où tombe la frontière, pas = 256 − valeur du masque. Les réseaux
+    commencent aux multiples de ce pas.</p>
+    <table><tr><th>Masque d'octet</th><td>128</td><td>192</td><td>224</td><td>240</td><td>248</td><td>252</td><td>254</td><td>255</td></tr>
+    <tr><th>Bits à 1</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr>
+    <tr><th>Pas</th><td>128</td><td>64</td><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr></table>
+    <p><b>VLSM</b> : on attribue d'abord les plus gros besoins, chacun avec le plus petit masque suffisant, à la suite les uns
+    des autres ; les blocs restent ainsi alignés et rien ne se chevauche.</p>
+    <p><b>Agrégation</b> : une seule route qui couvre plusieurs réseaux contigus ; on garde les bits communs à gauche.</p>
+  </div>
+</details>
+
+<script>
+/* ============================================================ outils IP */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ip2n = (s) => {
+  const m = String(s).trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return null;
+  const p = m.slice(1).map(Number);
+  if (p.some((x) => x > 255)) return null;
+  return ((p[0] * 16777216) + (p[1] << 16) + (p[2] << 8) + p[3]) >>> 0;
+};
+const n2ip = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+const maskN = (p) => (p === 0 ? 0 : (0xFFFFFFFF << (32 - p)) >>> 0);
+const octs = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const bin8 = (x) => x.toString(2).padStart(8, '0');
+const binDot = (n) => octs(n).map(bin8).join('.');
+const fmt = (x) => x.toLocaleString('fr-FR');
+const pow2 = (k) => 2 ** k;
+const hostsOf = (p) => (p === 32 ? 1 : p === 31 ? 2 : pow2(32 - p) - 2);
+
+/* Masque saisi : /26, 26 ou 255.255.255.192 → longueur de préfixe, ou message d'erreur. */
+function parseMask(s) {
+  s = String(s).trim();
+  const c = s.match(/^\/?(\d{1,2})$/);
+  if (c) { const p = +c[1]; return p <= 32 ? { p } : { err: `/${p} n'existe pas : le préfixe va de /0 à /32.` }; }
+  const n = ip2n(s);
+  if (n === null) return { err: `« ${s} » n'est ni un préfixe (/24) ni un masque décimal pointé (255.255.255.0).` };
+  const inv = (~n) >>> 0;
+  if (((inv + 1) & inv) === 0) {
+    let p = 0; for (let i = 31; i >= 0; i--) { if ((n >>> i) & 1) p++; else break; }
+    return { p };
+  }
+  // Masque inverse (wildcard) tapé par erreur ?
+  if (((n + 1) & n) === 0) {
+    let h = 0; while (h < 32 && ((n >>> h) & 1)) h++;
+    return { err: `${s} ressemble à un masque inverse (wildcard, utilisé dans les ACL et OSPF). Le masque correspondant est ${n2ip(maskN(32 - h))} (/${32 - h}).` };
+  }
+  return { err: `${s} n'est pas un masque valide : en binaire (${binDot(n)}) les bits à 1 doivent être contigus et à gauche, sans 0 au milieu.` };
+}
+
+/* « 10.0.0.0/8 » → { n, p } ; strict = l'adresse doit être l'adresse du réseau. */
+function parseCidr(s, strict) {
+  const m = String(s).trim().match(/^([\d.]+)\s*\/\s*(\d{1,2})$/);
+  if (!m) return { err: `« ${s} » : utilisez la notation CIDR, ex. 192.168.1.0/24.` };
+  const n = ip2n(m[1]);
+  if (n === null) return { err: `« ${m[1]} » n'est pas une adresse IPv4 valide.` };
+  const p = +m[2];
+  if (p > 32) return { err: `/${p} n'existe pas.` };
+  const net = (n & maskN(p)) >>> 0;
+  if (strict && net !== n) return { n: net, p, warn: `${m[1]}/${p} n'est pas une adresse de réseau : le réseau correspondant est ${n2ip(net)}/${p}.` };
+  return { n: net, p };
+}
+
+const TYPES = [
+  ['255.255.255.255/32', 'Diffusion limitée (broadcast local)'],
+  ['0.0.0.0/8', '« Ce réseau » — réservée (0.0.0.0 = toutes les interfaces / aucune adresse)'],
+  ['10.0.0.0/8', 'Privée (RFC 1918) — non routée sur Internet'],
+  ['100.64.0.0/10', 'Partagée CGNAT (RFC 6598) — utilisée par les opérateurs'],
+  ['127.0.0.0/8', 'Bouclage (loopback) — la machine elle-même'],
+  ['169.254.0.0/16', 'Lien local / APIPA — attribuée quand aucun serveur DHCP ne répond'],
+  ['172.16.0.0/12', 'Privée (RFC 1918) — non routée sur Internet'],
+  ['192.0.2.0/24', 'Documentation (TEST-NET-1) — exemples, jamais utilisée en vrai'],
+  ['192.168.0.0/16', 'Privée (RFC 1918) — non routée sur Internet'],
+  ['198.18.0.0/15', 'Tests de performance réseau (RFC 2544)'],
+  ['198.51.100.0/24', 'Documentation (TEST-NET-2)'],
+  ['203.0.113.0/24', 'Documentation (TEST-NET-3)'],
+  ['224.0.0.0/4', 'Multicast (classe D)'],
+  ['240.0.0.0/4', 'Réservée (classe E)'],
+];
+function addrType(n) {
+  for (const [c, label] of TYPES) { const r = parseCidr(c); if (((n & maskN(r.p)) >>> 0) === r.n) return label; }
+  return 'Publique — routable sur Internet';
+}
+function addrClass(n) {
+  const a = n >>> 24;
+  if (a < 128) return ['A', '/8 (255.0.0.0)', 'premier bit 0'];
+  if (a < 192) return ['B', '/16 (255.255.0.0)', 'premiers bits 10'];
+  if (a < 224) return ['C', '/24 (255.255.255.0)', 'premiers bits 110'];
+  if (a < 240) return ['D', 'multicast', 'premiers bits 1110'];
+  return ['E', 'réservée', 'premiers bits 1111'];
+}
+
+/* Représentation binaire colorée : réseau / hôte, trait rouge à la frontière. */
+function bitsRow(label, n, p, cls, dec) {
+  const s = octs(n).map(bin8).join('');
+  let h = '';
+  for (let o = 0; o < 4; o++) {
+    h += '<span class="oct">';
+    for (let k = 0; k < 8; k++) {
+      const i = o * 8 + k;
+      h += `<span class="b ${i < p ? 'n' : 'h'}${i === p && p > 0 ? ' cut' : ''}">${s[i]}</span>`;
+    }
+    h += '</span>';
+  }
+  return `<tr class="${cls || ''}"><th>${label}</th><td>${h}</td><td class="dec">${dec || n2ip(n)}</td></tr>`;
+}
+
+/* ============================================================ ANALYSE */
+function analyse() {
+  const out = $('o-ana');
+  let ipStr = $('a-ip').value.trim();
+  let maskStr = $('a-mask').value.trim();
+  const slash = ipStr.match(/^([\d.]+)\s*\/\s*(\d{1,2})$/);
+  if (slash) { ipStr = slash[1]; maskStr = '/' + slash[2]; $('a-mask').value = maskStr; $('a-ip').value = ipStr; }
+  const ip = ip2n(ipStr);
+  if (ip === null) { out.innerHTML = `<div class="err">⚠ « ${esc(ipStr)} » n'est pas une adresse IPv4 valide (4 nombres de 0 à 255 séparés par des points).</div>`; return; }
+  const mk = parseMask(maskStr);
+  if (mk.err) { out.innerHTML = `<div class="err">⚠ ${esc(mk.err)}</div>`; return; }
+  const p = mk.p, mask = maskN(p), wild = (~mask) >>> 0;
+  const net = (ip & mask) >>> 0, bc = (net | wild) >>> 0;
+  const hb = 32 - p, total = pow2(hb), hosts = hostsOf(p);
+  const first = p >= 31 ? net : net + 1, last = p >= 31 ? bc : bc - 1;
+  const [cls, clsMask, clsBits] = addrClass(ip);
+
+  let html = '<div class="cards">' + [
+    ['Adresse réseau', `${n2ip(net)}<small> /${p}</small>`],
+    ['Masque', `${n2ip(mask)}<small> /${p}</small>`],
+    ['Masque inverse (wildcard)', n2ip(wild)],
+    ['Broadcast', p >= 31 ? '<small>aucun (/' + p + ')</small>' : n2ip(bc)],
+    ['Première IP utilisable', n2ip(first)],
+    ['Dernière IP utilisable', n2ip(last)],
+    ['Hôtes utilisables', `${fmt(hosts)}<small> / ${fmt(total)} adresse${total > 1 ? 's' : ''}</small>`],
+    ['Type d\'adresse', `<small style="color:var(--text)">${esc(addrType(ip))}</small>`],
+    ['Classe (historique)', `${cls}<small> · défaut ${clsMask}</small>`],
+    ['IP en hexadécimal', '0x' + ip.toString(16).toUpperCase().padStart(8, '0')],
+    ['IP en entier 32 bits', fmt(ip)],
+  ].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('') + '</div>';
+
+  if (ip === net && p < 31) html += `<div class="warn">ℹ ${n2ip(ip)} est l'<b>adresse du réseau</b> lui-même : elle ne peut pas être attribuée à une machine.</div>`;
+  if (ip === bc && p < 31) html += `<div class="warn">ℹ ${n2ip(ip)} est l'<b>adresse de broadcast</b> : elle ne peut pas être attribuée à une machine.</div>`;
+
+  // --- binaire
+  html += '<h3>En binaire</h3><div class="panel binwrap"><table class="bin">' +
+    bitsRow('Adresse IP', ip, p) +
+    bitsRow('Masque /' + p, mask, p) +
+    bitsRow('= Réseau (IP ET masque)', net, p, 'op') +
+    bitsRow('Masque inverse', wild, p) +
+    bitsRow('= Broadcast (réseau OU inverse)', bc, p, 'op') +
+    '</table><div class="legend"><span><span class="sw" style="background:color-mix(in srgb, var(--amber) 40%, transparent)"></span>' +
+    `partie réseau : ${p} bit${p > 1 ? 's' : ''}</span><span><span class="sw" style="background:color-mix(in srgb, var(--teal) 40%, transparent)"></span>partie hôte : ${hb} bit${hb > 1 ? 's' : ''}</span>` +
+    '<span><span class="sw" style="background:var(--red)"></span>frontière réseau / hôte</span></div></div>';
+
+  // --- raisonnement
+  const k = Math.min(3, Math.floor(p / 8));          // octet où tombe la frontière (0 à 3)
+  const onBoundary = p % 8 === 0;
+  const mo = octs(mask)[k], io = octs(ip)[k], no = octs(net)[k];
+  const step = 256 - mo;
+  const steps = [];
+
+  const ones = '1'.repeat(p) + '0'.repeat(hb);
+  const maskBits = [0, 1, 2, 3].map((i) => ones.slice(i * 8, i * 8 + 8)).join('.');
+  steps.push(`<b class="t">Écrire le masque</b>/${p} = ${p} bits à 1 suivis de ${hb} bits à 0 :<br><span class="calc">${maskBits}</span><br>` +
+    `Chaque octet converti en décimal : ${octs(mask).map((o, i) => `<code>${bin8(o)}</code> = ${o === 0 ? '0' : o === 255 ? '255' : bin8(o).split('').map((b, j) => (b === '1' ? 128 >> j : 0)).filter(Boolean).join('+') + ' = ' + o}`).join(' · ')} → <span class="res">${n2ip(mask)}</span>`);
+
+  if (p === 0) {
+    steps.push('<b class="t">Cas particulier /0</b>Aucun bit réseau : ce « réseau » couvre toutes les adresses IPv4. C\'est la <b>route par défaut</b> (0.0.0.0/0).');
+  } else if (p === 32) {
+    steps.push('<b class="t">Cas particulier /32</b>Tous les bits sont réseau : le « réseau » ne contient qu\'une adresse, celle de l\'hôte. Utilisé pour une route vers une seule machine ou une adresse de loopback de routeur.');
+  } else {
+    if (onBoundary) {
+      steps.push(`<b class="t">Repérer l'octet significatif</b>/${p} est un multiple de 8 : la frontière tombe <b>entre deux octets</b>. ` +
+        (p === 8 ? 'Le premier octet est entièrement réseau (masque 255)' : `Les ${p / 8} premiers octets sont entièrement réseau (masque 255)`) +
+        `, ${p === 24 ? 'le dernier' : 'les autres'} entièrement hôte (masque 0). Pas de calcul binaire nécessaire.`);
+    } else {
+      const starts = [];
+      for (let v = 0; v < 256 && starts.length < 8; v += step) starts.push(v);
+      steps.push(`<b class="t">Repérer l'octet significatif et le « nombre magique »</b>La frontière tombe dans le <b>${k + 1}<sup>e</sup> octet</b>, où le masque vaut ${mo}.<br>` +
+        `<span class="calc">pas = 256 − ${mo} = <span class="hl">${step}</span></span><br>` +
+        `Les réseaux commencent aux multiples de ${step} : ${starts.join(', ')}${256 / step > 8 ? '…' : ''}. ` +
+        `${io} est compris entre ${no} et ${no + step - 1} → l'octet réseau vaut <span class="res">${no}</span>.`);
+    }
+    const andLines = octs(ip).map((o, i) => {
+      const m = octs(mask)[i];
+      if (m === 255) return `octet ${i + 1} : ${o} ET 255 = ${o}  (masque 255 : on garde l'octet)`;
+      if (m === 0) return `octet ${i + 1} : ${o} ET 0 = 0  (masque 0 : on met à zéro)`;
+      return `octet ${i + 1} :   ${bin8(o)}  (${o})\n         ET ${bin8(m)}  (${m})\n          = <span class="hl">${bin8(o & m)}</span>  (${o & m})   ← 1 seulement si les deux bits valent 1`;
+    }).join('\n');
+    steps.push(`<b class="t">Adresse réseau = IP ET masque</b>Le ET logique bit à bit met à 0 tous les bits d'hôte :<br><span class="calc">${andLines}</span><br>→ réseau <span class="res">${n2ip(net)}</span>`);
+    if (p < 31) {
+      const orLines = octs(net).map((o, i) => {
+        const w = octs(wild)[i];
+        if (w === 0) return `octet ${i + 1} : ${o} OU 0 = ${o}`;
+        if (w === 255) return `octet ${i + 1} : ${o} OU 255 = 255`;
+        return `octet ${i + 1} :   ${bin8(o)}  (${o})\n         OU ${bin8(w)}  (${w})\n          = <span class="hl">${bin8(o | w)}</span>  (${o | w})   ← 1 si au moins un bit vaut 1`;
+      }).join('\n');
+      steps.push(`<b class="t">Broadcast = réseau OU masque inverse</b>Le masque inverse (255 − chaque octet du masque) vaut ${n2ip(wild)} ; le OU logique met à 1 tous les bits d'hôte :<br><span class="calc">${orLines}</span><br>→ broadcast <span class="res">${n2ip(bc)}</span>` +
+        (!onBoundary ? `<br><span class="dim">Raccourci : réseau + pas − 1 dans l'octet significatif = ${no} + ${step} − 1 = ${no + step - 1}.</span>` : ''));
+      steps.push(`<b class="t">Plage d'hôtes</b>Première = réseau + 1 = <span class="res">${n2ip(first)}</span> · Dernière = broadcast − 1 = <span class="res">${n2ip(last)}</span>`);
+      steps.push(`<b class="t">Nombre d'hôtes</b>${hb} bits d'hôte → 2<sup>${hb}</sup> = ${fmt(total)} adresses, moins le réseau et le broadcast :<br><span class="calc">2^${hb} − 2 = ${fmt(total)} − 2 = <span class="hl">${fmt(hosts)}</span> hôtes</span>`);
+    } else {
+      steps.push('<b class="t">Cas particulier /31</b>Deux adresses seulement, sans réseau ni broadcast réservés (RFC 3021) : les deux sont utilisables. Réservé aux liaisons point à point entre deux routeurs.');
+    }
+  }
+  steps.push(`<b class="t">Classe et type</b>Premier octet ${ip >>> 24} (${bin8(ip >>> 24)}, ${clsBits}) → <b>classe ${cls}</b>, masque par défaut historique ${clsMask}. ` +
+    `Les classes ne servent plus au routage depuis 1993 (CIDR) mais restent au programme. Type : <b>${esc(addrType(ip))}</b>.`);
+
+  // --- comparaison
+  const ip2s = $('a-ip2').value.trim();
+  if (ip2s) {
+    const ip2 = ip2n(ip2s);
+    if (ip2 === null) steps.push(`<b class="t">Même réseau ?</b><span class="err">« ${esc(ip2s)} » n'est pas une adresse valide.</span>`);
+    else {
+      const net2 = (ip2 & mask) >>> 0;
+      const same = net2 === net;
+      steps.push(`<b class="t">Même réseau que ${esc(ip2s)} ?</b>On applique le même masque aux deux adresses :<br><span class="calc">${n2ip(ip)} ET ${n2ip(mask)} = ${n2ip(net)}\n${n2ip(ip2)} ET ${n2ip(mask)} = ${n2ip(net2)}</span><br>` +
+        (same ? '<span class="ok">✔ Même adresse réseau : les deux machines communiquent directement (même domaine de diffusion).</span>'
+          : '<span class="err" style="margin:0">✘ Réseaux différents : le trafic doit passer par un routeur (la passerelle par défaut).</span>'));
+    }
+  }
+  html += '<h3>Le raisonnement, étape par étape</h3><ol class="steps">' + steps.map((s) => `<li>${s}</li>`).join('') + '</ol>';
+
+  // --- voisins dans le bloc parent
+  if (p > 0 && p < 32) {
+    const parentP = onBoundary ? p - 8 : Math.floor(p / 8) * 8;
+    const count = pow2(p - parentP);
+    const parent = (ip & maskN(parentP)) >>> 0;
+    const size = pow2(32 - p);
+    const idx = Math.floor((net - parent) / size);
+    let rows = [];
+    const addRow = (i) => { const n = parent + i * size; rows.push(`<tr class="${n === net ? 'cur' : ''}"><td>${i + 1}</td><td>${n2ip(n)}/${p}</td><td>${n2ip(p >= 31 ? n : n + 1)}</td><td>${n2ip(p >= 31 ? n + size - 1 : n + size - 2)}</td><td>${p >= 31 ? '—' : n2ip(n + size - 1)}</td></tr>`); };
+    if (count <= 64) for (let i = 0; i < count; i++) addRow(i);
+    else { [0, idx - 1, idx, idx + 1, count - 1].filter((v, i, a) => v >= 0 && v < count && a.indexOf(v) === i).sort((a, b) => a - b).forEach((i, j, arr) => { if (j && i - arr[j - 1] > 1) rows.push('<tr class="free"><td colspan="5">…</td></tr>'); addRow(i); }); }
+    html += `<h3>Les ${fmt(count)} réseaux /${p} contenus dans ${n2ip(parent)}/${parentP}</h3>` +
+      '<div class="tbl-wrap"><table class="list"><thead><tr><th>N°</th><th>Réseau</th><th>Première IP</th><th>Dernière IP</th><th>Broadcast</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+  out.innerHTML = html;
+}
+
+/* ============================================================ DÉCOUPAGE */
+let cutMode = 'vlsm';
+const DEFAULT_NEEDS = [['LAN Élèves', 100], ['LAN Administration', 50], ['Serveurs', 20], ['Imprimantes', 10], ['Liaison WAN', 2]];
+
+function needRow(name, hosts) {
+  const d = document.createElement('div');
+  d.className = 'need';
+  d.innerHTML = `<input type="text" aria-label="Nom du sous-réseau" value="${esc(name)}"><input type="number" aria-label="Nombre d'hôtes" min="1" value="${hosts}"><button type="button" title="Retirer" aria-label="Retirer ce besoin">×</button>`;
+  d.querySelector('button').addEventListener('click', () => { d.remove(); });
+  $('needs').appendChild(d);
+}
+
+/* Plus petit préfixe dont le nombre d'hôtes suffit. */
+function prefixFor(h) {
+  for (let p = 30; p >= 0; p--) if (pow2(32 - p) - 2 >= h) return p;
+  return -1;
+}
+
+function cut() {
+  const out = $('o-cut');
+  const base = parseCidr($('c-net').value, true);
+  if (base.err) { out.innerHTML = `<div class="err">⚠ ${esc(base.err)}</div>`; return; }
+  let html = base.warn ? `<div class="warn">ℹ ${esc(base.warn)}</div>` : '';
+  const baseSize = pow2(32 - base.p);
+  const baseEnd = base.n + baseSize;
+
+  if (cutMode === 'eq') {
+    const N = Math.max(1, Math.floor(+$('c-n').value || 1));
+    const borrow = Math.ceil(Math.log2(N));
+    const np = base.p + borrow;
+    if (np > 30) { out.innerHTML = html + `<div class="err">⚠ Impossible : ${N} sous-réseaux demandent ${borrow} bits empruntés → /${np}, plus petit qu'un /30 (2 hôtes).</div>`; return; }
+    const size = pow2(32 - np), count = pow2(borrow);
+    html += '<ol class="steps">' +
+      `<li><b class="t">Bits à emprunter</b>Il faut au moins ${N} sous-réseaux. On cherche la plus petite puissance de 2 ≥ ${N} :<br><span class="calc">2^${borrow} = ${count} ≥ ${N}  →  on emprunte <span class="hl">${borrow}</span> bit${borrow > 1 ? 's' : ''} à la partie hôte</span></li>` +
+      `<li><b class="t">Nouveau masque</b><span class="calc">/${base.p} + ${borrow} = <span class="hl">/${np}</span>  =  ${n2ip(maskN(np))}</span></li>` +
+      `<li><b class="t">Taille de chaque sous-réseau</b><span class="calc">32 − ${np} = ${32 - np} bits d'hôte → 2^${32 - np} = ${fmt(size)} adresses → ${fmt(size - 2)} hôtes</span><br>` +
+      `On obtient ${count} sous-réseaux${count > N ? ` (${count - N} en réserve)` : ''}, espacés de ${fmt(size)} adresses.</li></ol>`;
+    const rows = [];
+    for (let i = 0; i < Math.min(count, 256); i++) {
+      const n = base.n + i * size;
+      rows.push(`<tr class="${i >= N ? 'free' : ''}"><td>${i + 1}</td><td>${n2ip(n)}/${np}</td><td>${n2ip(n + 1)}</td><td>${n2ip(n + size - 2)}</td><td>${n2ip(n + size - 1)}</td><td>${fmt(size - 2)}</td></tr>`);
+    }
+    html += `<h3>${count} sous-réseaux /${np}${count > 256 ? ' (256 premiers affichés)' : ''}</h3><div class="tbl-wrap"><table class="list"><thead><tr><th>N°</th><th>Réseau</th><th>Première IP</th><th>Dernière IP</th><th>Broadcast</th><th>Hôtes</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+    out.innerHTML = html;
+    return;
+  }
+
+  // VLSM
+  const needs = [...$('needs').querySelectorAll('.need')].map((d, i) => {
+    const [a, b] = d.querySelectorAll('input');
+    return { name: a.value.trim() || `Réseau ${i + 1}`, hosts: Math.floor(+b.value), order: i };
+  }).filter((x) => x.hosts > 0);
+  if (!needs.length) { out.innerHTML = html + '<div class="err">⚠ Ajoutez au moins un besoin avec un nombre d\'hôtes.</div>'; return; }
+  needs.sort((a, b) => b.hosts - a.hosts || a.order - b.order);
+  let cur = base.n;
+  const rows = [];
+  let used = 0, wasted = 0;
+  for (const nd of needs) {
+    const p = prefixFor(nd.hosts);
+    if (p < 0 || p < base.p) { out.innerHTML = html + `<div class="err">⚠ « ${esc(nd.name)} » demande ${fmt(nd.hosts)} hôtes : c'est plus que ce que contient ${n2ip(base.n)}/${base.p} (${fmt(hostsOf(base.p))} hôtes).</div>`; return; }
+    const size = pow2(32 - p);
+    if (cur % size !== 0) cur = Math.ceil(cur / size) * size;  // alignement (ne se produit pas en triant par taille décroissante)
+    if (cur + size > baseEnd) {
+      const missing = cur + size - baseEnd;
+      out.innerHTML = html + `<div class="err">⚠ Plus de place pour « ${esc(nd.name)} » (/${p}, ${fmt(size)} adresses) : ${n2ip(base.n)}/${base.p} est trop petit, il manque ${fmt(missing)} adresses. Prenez un réseau plus grand (/${Math.max(0, base.p - 1)} par exemple) ou réduisez les besoins.</div>`;
+      return;
+    }
+    const k = 32 - p;
+    rows.push({ nd, p, net: cur, size, why: `${fmt(nd.hosts)} hôtes + réseau + broadcast = ${fmt(nd.hosts + 2)} adresses → puissance de 2 suffisante : 2^${k} = ${fmt(size)} → ${k} bits d'hôte → /${p}` });
+    used += size; wasted += size - 2 - nd.hosts;
+    cur += size;
+  }
+  const free = baseEnd - cur;
+  html += '<div class="tbl-wrap"><table class="list"><thead><tr><th>Nom</th><th>Hôtes demandés</th><th>Réseau</th><th>Masque</th><th>Première IP</th><th>Dernière IP</th><th>Broadcast</th><th>Hôtes dispo.</th><th>Pourquoi ce masque ?</th></tr></thead><tbody>' +
+    rows.map((r) => `<tr><td class="name">${esc(r.nd.name)}</td><td>${fmt(r.nd.hosts)}</td><td>${n2ip(r.net)}/${r.p}</td><td>${n2ip(maskN(r.p))}</td><td>${n2ip(r.net + 1)}</td><td>${n2ip(r.net + r.size - 2)}</td><td>${n2ip(r.net + r.size - 1)}</td><td>${fmt(r.size - 2)}</td><td class="why">${r.why}</td></tr>`).join('') +
+    (free > 0 ? `<tr class="free"><td class="name">Espace libre</td><td>—</td><td colspan="7">${n2ip(cur)} → ${n2ip(baseEnd - 1)} (${fmt(free)} adresses)</td></tr>` : '') +
+    '</tbody></table></div>';
+  const colors = ['var(--amber)', 'var(--teal)', 'var(--green)', 'var(--red)', 'var(--text-dim)'];
+  html += '<div class="bar" aria-hidden="true">' + rows.map((r, i) => `<span title="${esc(r.nd.name)}" style="width:${(r.size / baseSize) * 100}%;background:${colors[i % colors.length]};opacity:${i < colors.length ? 0.85 : 0.55}"></span>`).join('') + '</div>' +
+    `<div class="legend">${rows.map((r, i) => `<span><span class="sw" style="background:${colors[i % colors.length]}"></span>${esc(r.nd.name)}</span>`).join('')}<span><span class="sw" style="background:var(--bg);border:1px solid var(--line)"></span>libre</span></div>` +
+    '<ol class="steps" style="margin-top:14px">' +
+    `<li><b class="t">Trier les besoins du plus grand au plus petit</b>${rows.map((r) => `${esc(r.nd.name)} (${fmt(r.nd.hosts)})`).join(' → ')}. Placer d'abord les gros blocs garantit qu'ils tombent sur des adresses alignées.</li>` +
+    `<li><b class="t">Choisir le plus petit masque suffisant pour chacun</b>Il faut hôtes + 2 adresses (réseau et broadcast), arrondi à la puissance de 2 supérieure — voir la dernière colonne.</li>` +
+    `<li><b class="t">Enchaîner les blocs</b>Chaque sous-réseau commence juste après le broadcast du précédent, à partir de ${n2ip(base.n)}.</li>` +
+    `<li><b class="t">Bilan</b>${fmt(used)} adresses utilisées sur ${fmt(baseSize)} (${Math.round((used / baseSize) * 100)} %), ${fmt(free)} libres pour plus tard. ` +
+    `Adresses réservées mais inutilisées dans les blocs : ${fmt(wasted)}.</li></ol>`;
+  out.innerHTML = html;
+}
+
+/* ============================================================ AGRÉGATION */
+function aggregate() {
+  const out = $('o-agg');
+  const lines = $('g-list').value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+  if (lines.length < 2) { out.innerHTML = '<div class="err">⚠ Saisissez au moins deux réseaux.</div>'; return; }
+  const nets = [], warns = [];
+  for (const l of lines) {
+    const r = parseCidr(l, true);
+    if (r.err) { out.innerHTML = `<div class="err">⚠ ${esc(r.err)}</div>`; return; }
+    if (r.warn) warns.push(r.warn);
+    nets.push(r);
+  }
+  nets.sort((a, b) => a.n - b.n || a.p - b.p);
+  // Bits communs à gauche à toutes les adresses, limités par le plus court préfixe.
+  let common = Math.min(...nets.map((x) => x.p));
+  for (let i = 0; i < 32 && i < common; i++) {
+    const bit = (nets[0].n >>> (31 - i)) & 1;
+    if (nets.some((x) => ((x.n >>> (31 - i)) & 1) !== bit)) { common = i; break; }
+  }
+  const sum = (nets[0].n & maskN(common)) >>> 0;
+  const sumSize = pow2(32 - common);
+  // Adresses réellement couvertes par la liste (sans double compte).
+  let covered = 0, end = -1;
+  for (const x of nets) {
+    const s = x.n, e = x.n + pow2(32 - x.p);
+    if (e <= end) continue;
+    covered += e - Math.max(s, end);
+    end = Math.max(end, e);
+  }
+
+  let html = warns.map((w) => `<div class="warn">ℹ ${esc(w)}</div>`).join('');
+  html += '<h3>Bits communs</h3><div class="panel binwrap"><table class="bin">' +
+    nets.map((x) => bitsRow(`${n2ip(x.n)}/${x.p}`, x.n, common, '', '')).join('') +
+    bitsRow(`= Agrégat /${common}`, sum, common, 'op', `${n2ip(sum)}/${common}`) +
+    '</table><div class="legend"><span><span class="sw" style="background:color-mix(in srgb, var(--amber) 40%, transparent)"></span>' +
+    `bits identiques pour tous : ${common}</span><span><span class="sw" style="background:color-mix(in srgb, var(--teal) 40%, transparent)"></span>bits qui varient</span></div></div>`;
+  html += '<ol class="steps" style="margin-top:14px">' +
+    `<li><b class="t">Écrire les adresses en binaire</b>On les aligne et on lit de gauche à droite tant que <b>tous</b> les bits sont identiques.</li>` +
+    `<li><b class="t">Compter les bits communs</b>Les ${common} premiers bits sont identiques${common < Math.min(...nets.map((x) => x.p)) ? ' ; le bit suivant diffère' : ''} → masque de l'agrégat <span class="res">/${common}</span> = ${n2ip(maskN(common))}.</li>` +
+    `<li><b class="t">Route agrégée</b>Bits communs recopiés, le reste à 0 : <span class="res">${n2ip(sum)}/${common}</span>, qui couvre ${n2ip(sum)} → ${n2ip(sum + sumSize - 1)} (${fmt(sumSize)} adresses).</li>` +
+    (covered === sumSize
+      ? `<li><b class="t">Vérification</b><span class="ok">✔ Agrégation exacte : les réseaux listés couvrent exactement l'agrégat. Une seule route remplace ${nets.length} routes.</span></li>`
+      : `<li><b class="t">Vérification</b><span style="color:var(--amber)">⚠ L'agrégat couvre ${fmt(sumSize)} adresses alors que les réseaux listés n'en couvrent que ${fmt(covered)} : il inclut aussi ${fmt(sumSize - covered)} adresses qui ne sont pas dans la liste. ` +
+        'Acceptable seulement si ces adresses ne sont pas utilisées ailleurs ; sinon, faites plusieurs agrégats plus petits.</span></li>') +
+    '</ol>';
+  out.innerHTML = html;
+}
+
+/* ============================================================ interface */
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+  ['ana', 'cut', 'agg'].forEach((id) => { $('p-' + id).hidden = t.dataset.tab !== id; });
+}));
+$('cut-mode').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  cutMode = b.dataset.m;
+  $('cut-mode').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $('c-n-wrap').hidden = cutMode !== 'eq';
+  $('c-needs-wrap').hidden = cutMode !== 'vlsm';
+  cut();
+});
+$('f-ana').addEventListener('submit', (e) => { e.preventDefault(); analyse(); });
+$('f-cut').addEventListener('submit', (e) => { e.preventDefault(); cut(); });
+$('f-agg').addEventListener('submit', (e) => { e.preventDefault(); aggregate(); });
+$('add-need').addEventListener('click', () => { needRow('', 10); $('needs').lastChild.querySelector('input').focus(); });
+
+DEFAULT_NEEDS.forEach(([n, h]) => needRow(n, h));
+analyse();
+cut();
+aggregate();
+</script>

@@ -1,0 +1,97 @@
+'use strict';
+/*
+ * Après `electron-builder --win dir` : transforme dist/win-unpacked en dossier
+ * portable prêt à zipper.
+ *
+ *   dist/Boite-a-outils/            ← le dossier à copier où l'on veut
+ *     Boite a outils.exe
+ *     modules/*.html                ← copiés depuis le dossier source
+ *     LISEZ-MOI.txt
+ *   dist/Boite-a-outils-<version>-win-x64.zip
+ *   dist/Boite-a-outils-navigateur.html   ← même interface, sans installation
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const pkg = require('../package.json');
+
+const APP = path.resolve(__dirname, '..');
+const DIST = path.join(APP, 'dist');
+const SRC_MODULES = path.resolve(APP, process.env.BAO_MODULES || 'modules');
+const UNPACKED = path.join(DIST, 'win-unpacked');
+const NAME = 'Boite-a-outils';
+const FOLDER = path.join(DIST, NAME);
+const ZIP = path.join(DIST, `${NAME}-${pkg.version}-win-x64.zip`);
+
+if (!fs.existsSync(UNPACKED)) {
+  console.error('dist/win-unpacked introuvable : lancez « npm run dist ».');
+  process.exit(1);
+}
+
+// Un antivirus peut verrouiller brièvement les fichiers tout juste écrits.
+function retry(fn) {
+  for (let i = 0; ; i++) {
+    try { return fn(); } catch (e) {
+      if (i >= 10 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
+}
+
+retry(() => fs.rmSync(FOLDER, { recursive: true, force: true }));
+retry(() => fs.renameSync(UNPACKED, FOLDER));
+
+const modDir = path.join(FOLDER, 'modules');
+fs.mkdirSync(modDir, { recursive: true });
+const files = fs.readdirSync(SRC_MODULES).filter((f) => /\.html?$/i.test(f) && fs.statSync(path.join(SRC_MODULES, f)).isFile());
+for (const f of files) fs.copyFileSync(path.join(SRC_MODULES, f), path.join(modDir, f));
+
+const readme = `Boîte à outils — version ${pkg.version}
+==================================
+
+LANCER
+  Double-cliquez sur « Boite a outils.exe ».
+  Aucune installation : ce dossier peut être décompressé ou copié n'importe où
+  (bureau, clé USB…). Tout ce dont l'application a besoin est dedans.
+
+AJOUTER OU METTRE À JOUR UN MODULE
+  Le même fichier .html que celui importé sur la plateforme fonctionne ici.
+  - déposez-le dans le dossier « modules »,
+  - ou glissez-le sur la fenêtre de l'application,
+  - ou cliquez sur « Ajouter un module ».
+  Un fichier du même nom remplace l'ancien. La liste se met à jour toute seule.
+
+RETIRER UN MODULE
+  Supprimez son fichier du dossier « modules ».
+
+RÉGLAGES
+  Le thème et la taille de la fenêtre sont enregistrés dans le dossier
+  « donnees », créé au premier lancement. Rien n'est écrit ailleurs sur le PC.
+
+RACCOURCIS
+  Ctrl+K           rechercher un module
+  Ctrl+B           masquer / afficher le menu
+  F11              plein écran
+  Ctrl + / - / 0   zoom
+  Alt+← / Alt+→    module précédent / suivant
+  F5               recharger
+`;
+fs.writeFileSync(path.join(FOLDER, 'LISEZ-MOI.txt'), '\uFEFF' + readme.replace(/\n/g, '\r\n'));
+
+fs.copyFileSync(path.join(APP, 'www', 'index.html'), path.join(DIST, `${NAME}-navigateur.html`));
+
+retry(() => fs.rmSync(ZIP, { force: true }));
+const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+let r = fs.existsSync(tar)
+  ? spawnSync(tar, ['-a', '-c', '-f', ZIP, '-C', DIST, NAME], { stdio: 'inherit' })
+  : { status: 1 };
+if (r.status !== 0) {
+  r = spawnSync('powershell.exe', ['-NoProfile', '-Command',
+    `Compress-Archive -LiteralPath '${FOLDER}' -DestinationPath '${ZIP}' -Force`], { stdio: 'inherit' });
+}
+if (r.status !== 0) { console.error('Création du zip impossible.'); process.exit(1); }
+
+const mb = (p) => (fs.statSync(p).size / 1048576).toFixed(0) + ' Mo';
+console.log(`\nDossier portable : ${path.relative(APP, FOLDER)} (${files.length} modules)`);
+console.log(`Archive          : ${path.relative(APP, ZIP)} (${mb(ZIP)})`);
+console.log(`Version web      : ${path.relative(APP, path.join(DIST, NAME + '-navigateur.html'))}`);

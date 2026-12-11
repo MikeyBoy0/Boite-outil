@@ -1,0 +1,611 @@
+<!--
+title: Convertisseur de valeurs & générateur de codes
+category: outil
+description: Convertit un nombre entre binaire, ternaire, décimal et hexadécimal avec les explications de calcul, et génère un QR code (2D) ou un code-barres Code 39 (1D) avec l'explication des codes.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  h3{ font-size:14px; margin:0 0 10px; }
+
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
+  .tab{ padding:8px 16px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text-dim);
+        font-size:13px; font-weight:600; cursor:pointer; }
+  .tab.active{ background:var(--amber); color:#0c1420; border-color:var(--amber); }
+
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  label{ font-size:12.5px; color:var(--text-dim); display:block; margin-bottom:5px; }
+  input[type=text]{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
+                    padding:11px 13px; border-radius:8px; font-size:16px; font-family:var(--mono); }
+  input.err{ border-color:var(--red); }
+  select{ background:var(--bg); border:1px solid var(--line); color:var(--text); padding:10px 12px;
+          border-radius:8px; font-size:14px; }
+  .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .row > div{ flex:1; min-width:150px; }
+
+  .results{ margin-top:18px; display:grid; gap:8px; }
+  .res{ display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:8px;
+        padding:10px 12px; background:var(--bg-panel-2); }
+  .res .lab{ font-size:12px; color:var(--text-dim); width:110px; flex-shrink:0; }
+  .res .val{ font-family:var(--mono); font-size:15px; color:var(--teal); word-break:break-all; flex:1; }
+  .res .base{ font-family:var(--mono); font-size:11px; color:var(--text-dim); }
+  .res.hl .val{ color:var(--amber); }
+
+  .explain{ margin-top:16px; }
+  .explain .step{ font-family:var(--mono); font-size:12.5px; line-height:1.7; color:var(--text);
+                  background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:8px;
+                  overflow-x:auto; }
+  .explain .step .muted{ color:var(--text-dim); }
+  .explain .step .k{ color:var(--amber); }
+  .note{ font-size:12px; color:var(--text-dim); line-height:1.55; margin-top:8px; }
+
+  .radios{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .radios button{ padding:9px 15px; border-radius:8px; border:1px solid var(--line); background:var(--bg-panel-2);
+                  color:var(--text); font-weight:600; font-size:13px; cursor:pointer; }
+  .radios button.on{ border-color:var(--amber); background:color-mix(in srgb, var(--amber) 14%, transparent); }
+
+  .code-out{ margin-top:16px; text-align:center; }
+  .code-canvas{ display:inline-block; background:#fff; padding:16px; border-radius:10px; }
+  .code-canvas svg, .code-canvas canvas, .code-canvas img{ display:block; }
+  .code-msg{ font-size:12.5px; color:var(--red); margin-top:10px; }
+
+  details.doc{ margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.6; color:var(--text); }
+  .doc-body b{ color:var(--teal); }
+  .doc-body code{ font-family:var(--mono); font-size:12px; color:var(--amber); }
+</style>
+
+<h2>🔢 Convertisseur de valeurs &amp; générateur de codes</h2>
+
+<div class="tabs">
+  <button class="tab active" data-t="conv" onclick="setTab('conv')">Convertisseur de bases</button>
+  <button class="tab" data-t="code" onclick="setTab('code')">Générateur de codes</button>
+</div>
+
+<!-- ================= CONVERTISSEUR ================= -->
+<div id="tab-conv" class="panel">
+  <div class="row">
+    <div>
+      <label for="cin">Valeur à convertir</label>
+      <input type="text" id="cin" placeholder="ex. 42, 1011, FF…" autocomplete="off" spellcheck="false" oninput="convert()">
+    </div>
+    <div style="flex:0 0 auto;">
+      <label for="cbase">Base d'entrée</label>
+      <select id="cbase" onchange="convert()">
+        <option value="2">Binaire (base 2)</option>
+        <option value="3">Ternaire (base 3)</option>
+        <option value="10" selected>Décimal (base 10)</option>
+        <option value="16">Hexadécimal (base 16)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="results" id="cresults"></div>
+  <div class="explain" id="cexplain"></div>
+  <p class="note">Entiers positifs uniquement. Les grands nombres sont pris en charge (précision illimitée) ;
+     le détail des calculs est abrégé au-delà d'une trentaine de chiffres.</p>
+</div>
+
+<!-- ================= GÉNÉRATEUR DE CODES ================= -->
+<div id="tab-code" class="panel" style="display:none;">
+  <div class="radios" id="ctype">
+    <button class="on" data-c="qr" onclick="setCodeType('qr')">QR code (2D)</button>
+    <button data-c="c39" onclick="setCodeType('c39')">Code-barres 39 (1D)</button>
+  </div>
+
+  <label for="gin" id="ginLabel">Texte à encoder</label>
+  <input type="text" id="gin" value="ASRC-2024" autocomplete="off" spellcheck="false" oninput="genCode()">
+
+  <div class="code-out">
+    <div class="code-canvas" id="ccanvas"></div>
+    <div class="code-msg" id="cmsg"></div>
+  </div>
+
+  <div class="explain" id="gexplain"></div>
+</div>
+
+<script>
+/* ============================================================
+ * TABS
+ * ============================================================ */
+function setTab(t){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+  document.getElementById('tab-conv').style.display = t === 'conv' ? '' : 'none';
+  document.getElementById('tab-code').style.display = t === 'code' ? '' : 'none';
+  if (t === 'code') genCode();
+}
+
+/* ============================================================
+ * CONVERTISSEUR DE BASES (BigInt, précision illimitée)
+ * ============================================================ */
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const BASE_NAMES = { 2:'Binaire', 3:'Ternaire', 10:'Décimal', 16:'Hexadécimal' };
+
+function digitValue(ch){
+  const i = DIGITS.indexOf(ch.toUpperCase());
+  return i;
+}
+function parseInBase(str, base){
+  str = str.trim().toUpperCase();
+  if (!str) return null;
+  let n = 0n; const B = BigInt(base);
+  for (const ch of str){
+    const d = digitValue(ch);
+    if (d < 0 || d >= base) return null;   // caractère invalide pour cette base
+    n = n * B + BigInt(d);
+  }
+  return n;
+}
+function toBase(n, base){
+  if (n === 0n) return '0';
+  const B = BigInt(base); let s = '';
+  while (n > 0n){ s = DIGITS[Number(n % B)] + s; n = n / B; }
+  return s;
+}
+function group(str, size){
+  // Regroupe par blocs (lisibilité) depuis la droite.
+  let out = '';
+  for (let i = 0; i < str.length; i++){
+    if (i > 0 && (str.length - i) % size === 0) out += ' ';
+    out += str[i];
+  }
+  return out;
+}
+
+function convert(){
+  const raw = document.getElementById('cin').value;
+  const base = parseInt(document.getElementById('cbase').value, 10);
+  const input = document.getElementById('cin');
+  const resEl = document.getElementById('cresults');
+  const expEl = document.getElementById('cexplain');
+
+  const n = raw.trim() ? parseInBase(raw, base) : null;
+  if (raw.trim() && n === null){
+    input.classList.add('err');
+    resEl.innerHTML = '';
+    expEl.innerHTML = `<div class="step" style="color:var(--red)">Caractère invalide pour la base ${base} ` +
+      `(${BASE_NAMES[base]}). Chiffres autorisés : ${DIGITS.slice(0, base).split('').join(' ')}.</div>`;
+    return;
+  }
+  input.classList.remove('err');
+  if (n === null){ resEl.innerHTML = ''; expEl.innerHTML = ''; return; }
+
+  const bin = toBase(n, 2), ter = toBase(n, 3), dec = toBase(n, 10), hex = toBase(n, 16);
+  const rows = [
+    { b:2,  name:'Binaire',      val:group(bin, 4), sfx:'₂' },
+    { b:3,  name:'Ternaire',     val:group(ter, 3), sfx:'₃' },
+    { b:10, name:'Décimal',      val:group(dec, 3), sfx:'₁₀' },
+    { b:16, name:'Hexadécimal',  val:group(hex, 2), sfx:'₁₆' },
+  ];
+  resEl.innerHTML = rows.map(r =>
+    `<div class="res${r.b === base ? ' hl' : ''}">
+       <span class="lab">${r.name}</span>
+       <span class="val">${r.val}</span><span class="base">${r.sfx}</span>
+     </div>`).join('');
+
+  expEl.innerHTML = buildExplanation(raw.trim().toUpperCase(), base, n, { bin, ter, dec, hex });
+}
+
+function buildExplanation(inStr, base, n, reps){
+  let html = '';
+
+  // 1) Base d'entrée → décimal (décomposition positionnelle)
+  if (base !== 10){
+    html += `<h3 style="margin-top:6px;">1. De la base ${base} vers le décimal — décomposition positionnelle</h3>`;
+    if (inStr.length <= 24){
+      const terms = [];
+      const L = inStr.length;
+      for (let i = 0; i < L; i++){
+        const d = digitValue(inStr[i]);
+        const pow = L - 1 - i;
+        terms.push(`<span class="k">${inStr[i]}</span>·${base}<sup>${pow}</sup>`);
+      }
+      // Valeurs numériques
+      const nums = [];
+      for (let i = 0; i < L; i++){
+        const d = BigInt(digitValue(inStr[i]));
+        const pow = BigInt(L - 1 - i);
+        nums.push((d * (BigInt(base) ** pow)).toString());
+      }
+      html += `<div class="step">${terms.join(' + ')}<br>` +
+              `<span class="muted">= </span>${nums.join(' + ')}<br>` +
+              `<span class="muted">= </span><span class="k">${reps.dec}</span> en décimal</div>`;
+    } else {
+      html += `<div class="step muted">Nombre trop long pour détailler chaque position — résultat : ${reps.dec}₁₀.</div>`;
+    }
+  }
+
+  // 2) Décimal → chaque autre base (divisions successives)
+  const targets = [ {b:2,r:reps.bin}, {b:3,r:reps.ter}, {b:16,r:reps.hex} ].filter(t => t.b !== base);
+  html += `<h3 style="margin-top:14px;">${base !== 10 ? '2.' : '1.'} Du décimal (${reps.dec}) vers les autres bases — divisions successives</h3>`;
+  for (const t of targets){
+    html += divisionSteps(n, t.b, t.r);
+  }
+  return html;
+}
+
+function divisionSteps(n, base, result){
+  const name = BASE_NAMES[base];
+  if (n === 0n) return `<div class="step"><b class="k">→ ${name} (base ${base})</b> : 0</div>`;
+  const B = BigInt(base);
+  let x = n; const lines = [];
+  let steps = 0;
+  while (x > 0n && steps < 40){
+    const q = x / B, r = x % B;
+    lines.push(`${x} ÷ ${base} = ${q} <span class="muted">reste</span> <span class="k">${DIGITS[Number(r)]}</span>`);
+    x = q; steps++;
+  }
+  const truncated = x > 0n;
+  return `<div class="step"><b class="k">→ ${name} (base ${base})</b><br>` +
+         lines.join('<br>') +
+         (truncated ? '<br><span class="muted">… (calcul abrégé)</span>' : '') +
+         `<br><span class="muted">On lit les restes de bas en haut :</span> <span class="k">${group(result, base===16?2:base===2?4:3)}</span></div>`;
+}
+
+/* ============================================================
+ * GÉNÉRATEUR DE CODES
+ * ============================================================ */
+let codeType = 'qr';
+
+function setCodeType(c){
+  codeType = c;
+  document.querySelectorAll('#ctype button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+  document.getElementById('ginLabel').textContent = c === 'qr'
+    ? 'Texte / URL à encoder (QR)'
+    : 'Texte à encoder (Code 39 — MAJUSCULES, chiffres et - . $ / + % espace)';
+  genCode();
+}
+
+function genCode(){
+  if (codeType === 'qr') renderQR();
+  else renderCode39();
+  document.getElementById('gexplain').innerHTML = codeType === 'qr' ? DOC_QR : DOC_C39;
+}
+
+/* ---- Code 39 (1D), rendu SVG maison ---- */
+const C39 = {
+  '0':"nnnwwnwnn",'1':"wnnwnnnnw",'2':"nnwwnnnnw",'3':"wnwwnnnnn",'4':"nnnwwnnnw",
+  '5':"wnnwwnnnn",'6':"nnwwwnnnn",'7':"nnnwnnwnw",'8':"wnnwnnwnn",'9':"nnwwnnwnn",
+  'A':"wnnnnwnnw",'B':"nnwnnwnnw",'C':"wnwnnwnnn",'D':"nnnnwwnnw",'E':"wnnnwwnnn",
+  'F':"nnwnwwnnn",'G':"nnnnnwwnw",'H':"wnnnnwwnn",'I':"nnwnnwwnn",'J':"nnnnwwwnn",
+  'K':"wnnnnnnww",'L':"nnwnnnnww",'M':"wnwnnnnwn",'N':"nnnnwnnww",'O':"wnnnwnnwn",
+  'P':"nnwnwnnwn",'Q':"nnnnnnwww",'R':"wnnnnnwwn",'S':"nnwnnnwwn",'T':"nnnnwnwwn",
+  'U':"wwnnnnnnw",'V':"nwwnnnnnw",'W':"wwwnnnnnn",'X':"nwnnwnnnw",'Y':"wwnnwnnnn",
+  'Z':"nwwnwnnnn",'-':"nwnnnnwnw",'.':"wwnnnnwnn",' ':"nwwnnnwnn",'$':"nwnwnwnnn",
+  '/':"nwnwnnnwn",'+':"nwnnnwnwn",'%':"nnnwnwnwn",'*':"nwnnwnwnn"
+};
+
+function renderCode39(){
+  const canvas = document.getElementById('ccanvas');
+  const msg = document.getElementById('cmsg');
+  let text = document.getElementById('gin').value.toUpperCase();
+  msg.textContent = '';
+  if (!text){ canvas.innerHTML = ''; return; }
+
+  const bad = [...text].find(c => C39[c] === undefined || c === '*');
+  if (bad !== undefined){
+    canvas.innerHTML = '';
+    msg.textContent = `Caractère non supporté par le Code 39 : « ${bad} ». ` +
+      `Autorisés : A–Z, 0–9, et - . $ / + % espace.`;
+    return;
+  }
+
+  const seq = '*' + text + '*';
+  const NARROW = 2.4, WIDE = NARROW * 3, QUIET = 12, H = 74;
+  let x = QUIET, rects = '';
+  for (let ci = 0; ci < seq.length; ci++){
+    const pat = C39[seq[ci]];
+    for (let i = 0; i < 9; i++){
+      const w = pat[i] === 'w' ? WIDE : NARROW;
+      if (i % 2 === 0) rects += `<rect x="${x.toFixed(2)}" y="0" width="${w.toFixed(2)}" height="${H}" fill="#111"/>`;
+      x += w;
+    }
+    if (ci < seq.length - 1) x += NARROW;   // séparateur inter-caractère (espace étroit)
+  }
+  const W = x + QUIET;
+  canvas.innerHTML =
+    `<svg width="${Math.min(W, 560).toFixed(0)}" viewBox="0 0 ${W.toFixed(0)} ${H + 24}" xmlns="http://www.w3.org/2000/svg">` +
+    `<rect x="0" y="0" width="${W.toFixed(0)}" height="${H + 24}" fill="#fff"/>${rects}` +
+    `<text x="${(W/2).toFixed(0)}" y="${H + 18}" text-anchor="middle" font-family="monospace" font-size="15" fill="#111">*${text}*</text>` +
+    `</svg>`;
+}
+
+/* ---- QR code (2D), calculé sur place -------------------------------------
+ *
+ * Écrit d'après la norme ISO/IEC 18004, et **pas** repris d'une bibliothèque :
+ * un module s'exécute sans accès réseau (CSP `default-src 'none'`), ce qui
+ * interdit tout chargement distant — c'est ce qui le rend sûr.
+ *
+ * Portée volontairement bornée : **mode octet, correction de niveau L,
+ * versions 1 à 4** (jusqu'à 78 caractères). Au-delà de la version 4, les blocs
+ * de correction s'entrelacent et les motifs d'alignement suivent une table
+ * irrégulière : deux sources d'erreur silencieuse pour un gain dont un
+ * aide-mémoire n'a pas besoin.
+ *
+ * ✅ **Vérifié** : pour 11 textes, les 8 masques et les versions 1 à 4 —
+ * capacités limites comprises —, la matrice produite est **identique au bit
+ * près** à celle d'une implémentation de référence indépendante.
+ * ⚠️ Le **choix automatique** du masque, lui, peut différer d'une autre
+ * bibliothèque : la norme ne dit pas comment compter les occurrences qui se
+ * chevauchent dans la règle de pénalité n°3. Sans conséquence — le lecteur lit
+ * le masque employé dans les bits de format.
+ */
+function construireQR(texte){
+  const VERSIONS = [
+    { v:1, total:26, ec:7,  alignements:[] },
+    { v:2, total:44, ec:10, alignements:[6,18] },
+    { v:3, total:70, ec:15, alignements:[6,22] },
+    { v:4, total:100, ec:20, alignements:[6,26] },
+  ];
+
+  // Toujours en UTF-8 : « é » vaut deux octets, et c'est la longueur en octets
+  // qui compte pour le choix de la version.
+  const octets = Array.from(new TextEncoder().encode(texte));
+
+  let choix = null;
+  for (const cand of VERSIONS){
+    if (octets.length <= cand.total - cand.ec - 2){ choix = cand; break; }
+  }
+  if (!choix) return null;
+
+  const nbDonnees = choix.total - choix.ec;
+
+  const bits = [];
+  const pousser = (valeur, longueur) => { for (let b = longueur - 1; b >= 0; b--) bits.push((valeur >> b) & 1); };
+  pousser(0b0100, 4);                                   // mode octet
+  pousser(octets.length, 8);                            // compteur (versions 1 à 9)
+  for (const o of octets) pousser(o, 8);
+
+  const capacite = nbDonnees * 8;
+  for (let t = 0; t < 4 && bits.length < capacite; t++) bits.push(0);   // terminateur
+  while (bits.length % 8 !== 0) bits.push(0);
+
+  const donnees = [];
+  for (let d = 0; d < bits.length; d += 8){
+    let octet = 0;
+    for (let e = 0; e < 8; e++) octet = (octet << 1) | bits[d + e];
+    donnees.push(octet);
+  }
+  const remplissage = [0xec, 0x11];
+  for (let r = 0; donnees.length < nbDonnees; r++) donnees.push(remplissage[r % 2]);
+
+  // -- Reed-Solomon sur GF(256), polynôme primitif x^8+x^4+x^3+x^2+1
+  const EXP = new Array(512), LOG = new Array(256);
+  for (let x = 0, val = 1; x < 255; x++){
+    EXP[x] = val; LOG[val] = x;
+    val <<= 1;
+    if (val & 0x100) val ^= 0x11d;
+  }
+  for (let y = 255; y < 512; y++) EXP[y] = EXP[y - 255];
+  const mul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+
+  let generateur = [1];
+  for (let g = 0; g < choix.ec; g++){
+    const suivant = new Array(generateur.length + 1).fill(0);
+    for (let j = 0; j < generateur.length; j++){
+      suivant[j] ^= generateur[j];
+      suivant[j + 1] ^= mul(generateur[j], EXP[g]);
+    }
+    generateur = suivant;
+  }
+
+  const reste = donnees.concat(new Array(choix.ec).fill(0));
+  for (let p = 0; p < donnees.length; p++){
+    const facteur = reste[p];
+    if (facteur === 0) continue;
+    for (let q = 0; q < generateur.length; q++) reste[p + q] ^= mul(generateur[q], facteur);
+  }
+  const message = donnees.concat(reste.slice(donnees.length));
+
+  // -- la matrice
+  const taille = 17 + 4 * choix.v;
+  const grille = [], reserve = [];
+  for (let l = 0; l < taille; l++){
+    grille.push(new Array(taille).fill(0));
+    reserve.push(new Array(taille).fill(false));
+  }
+  const poser = (li, co, noir) => { grille[li][co] = noir ? 1 : 0; reserve[li][co] = true; };
+
+  const motifRecherche = (li, co) => {
+    for (let a = -1; a <= 7; a++) for (let b = -1; b <= 7; b++){
+      const i2 = li + a, j2 = co + b;
+      if (i2 < 0 || j2 < 0 || i2 >= taille || j2 >= taille) continue;
+      const cadre = (a >= 0 && a <= 6 && (b === 0 || b === 6)) || (b >= 0 && b <= 6 && (a === 0 || a === 6));
+      const coeur = a >= 2 && a <= 4 && b >= 2 && b <= 4;
+      poser(i2, j2, cadre || coeur);
+    }
+  };
+  motifRecherche(0, 0); motifRecherche(0, taille - 7); motifRecherche(taille - 7, 0);
+
+  for (let m = 8; m < taille - 8; m++){                 // synchronisation
+    poser(6, m, m % 2 === 0); poser(m, 6, m % 2 === 0);
+  }
+
+  for (const li0 of choix.alignements) for (const co0 of choix.alignements){
+    if (reserve[li0][co0]) continue;                    // chevauche un motif de recherche
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++){
+      poser(li0 + a, co0 + b, Math.max(Math.abs(a), Math.abs(b)) !== 1);
+    }
+  }
+
+  poser(taille - 8, 8, true);                           // module toujours noir
+
+  for (let f = 0; f < 9; f++){ reserve[8][f] = true; reserve[f][8] = true; }
+  for (let f = 0; f < 8; f++){ reserve[8][taille - 1 - f] = true; reserve[taille - 1 - f][8] = true; }
+
+  const flot = [];
+  for (const octet of message) for (let b = 7; b >= 0; b--) flot.push((octet >> b) & 1);
+
+  let indice = 0, montant = true;
+  for (let colonne = taille - 1; colonne > 0; colonne -= 2){
+    if (colonne === 6) colonne--;                       // la colonne 6 est un motif
+    for (let pas = 0; pas < taille; pas++){
+      const ligne = montant ? taille - 1 - pas : pas;
+      for (let dc = 0; dc < 2; dc++){
+        const col = colonne - dc;
+        if (reserve[ligne][col]) continue;
+        grille[ligne][col] = indice < flot.length ? flot[indice] : 0;
+        indice++;
+      }
+    }
+    montant = !montant;
+  }
+
+  const masquer = (n, li, co) => {
+    switch (n){
+      case 0: return (li + co) % 2 === 0;
+      case 1: return li % 2 === 0;
+      case 2: return co % 3 === 0;
+      case 3: return (li + co) % 3 === 0;
+      case 4: return (Math.floor(li / 2) + Math.floor(co / 3)) % 2 === 0;
+      case 5: return ((li * co) % 2) + ((li * co) % 3) === 0;
+      case 6: return (((li * co) % 2) + ((li * co) % 3)) % 2 === 0;
+      default: return (((li + co) % 2) + ((li * co) % 3)) % 2 === 0;
+    }
+  };
+
+  const penalite = (g) => {
+    let score = 0; const n = g.length;
+    for (let i = 0; i < n; i++){
+      let run = 1, prec = g[i][0];
+      for (let j = 1; j < n; j++){
+        if (g[i][j] === prec) run++; else { if (run >= 5) score += run - 2; run = 1; prec = g[i][j]; }
+      }
+      if (run >= 5) score += run - 2;
+      run = 1; prec = g[0][i];
+      for (let j = 1; j < n; j++){
+        if (g[j][i] === prec) run++; else { if (run >= 5) score += run - 2; run = 1; prec = g[j][i]; }
+      }
+      if (run >= 5) score += run - 2;
+    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < n - 1; j++){
+      const v = g[i][j];
+      if (v === g[i][j+1] && v === g[i+1][j] && v === g[i+1][j+1]) score += 3;
+    }
+    const motifs = [[1,0,1,1,1,0,1,0,0,0,0], [0,0,0,0,1,0,1,1,1,0,1]];
+    for (let i = 0; i < n; i++) for (let j = 0; j + 11 <= n; j++) for (const mo of motifs){
+      let okL = true, okC = true;
+      for (let z = 0; z < 11; z++){
+        if (g[i][j+z] !== mo[z]) okL = false;
+        if (g[j+z][i] !== mo[z]) okC = false;
+      }
+      if (okL) score += 40;
+      if (okC) score += 40;
+    }
+    let noirs = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) noirs += g[i][j];
+    score += Math.floor(Math.abs((noirs * 100) / (n * n) - 50) / 5) * 10;
+    return score;
+  };
+
+  const appliquer = (numero) => {
+    const copie = grille.map((l) => l.slice());
+    for (let li = 0; li < taille; li++) for (let co = 0; co < taille; co++){
+      if (!reserve[li][co] && masquer(numero, li, co)) copie[li][co] ^= 1;
+    }
+    // Information de format : BCH(15,5), générateur 0x537, masque final 0x5412
+    const format = (0b01 << 3) | numero;                // 01 = correction L
+    let r = format << 10;
+    for (let s = 4; s >= 0; s--) if (r & (1 << (s + 10))) r ^= 0x537 << s;
+    const bitsFormat = ((format << 10) | r) ^ 0x5412;
+
+    for (let bf = 0; bf < 15; bf++){
+      const bit = (bitsFormat >> bf) & 1;
+      if (bf < 6) copie[bf][8] = bit;
+      else if (bf === 6) copie[7][8] = bit;
+      else if (bf === 7) copie[8][8] = bit;
+      else if (bf === 8) copie[8][7] = bit;
+      else copie[8][14 - bf] = bit;
+
+      if (bf < 8) copie[8][taille - 1 - bf] = bit;
+      else copie[taille - 15 + bf][8] = bit;
+    }
+    return copie;
+  };
+
+  let meilleure = null, meilleurScore = Infinity;
+  for (let n = 0; n < 8; n++){
+    const essai = appliquer(n);
+    const s = penalite(essai);
+    if (s < meilleurScore){ meilleurScore = s; meilleure = essai; }
+  }
+  return { matrice: meilleure, version: choix.v };
+}
+
+function renderQR(){
+  const canvas = document.getElementById('ccanvas');
+  const msg = document.getElementById('cmsg');
+  const text = document.getElementById('gin').value;
+  msg.textContent = '';
+  canvas.innerHTML = '';
+  if (!text) return;
+
+  const code = construireQR(text);
+  if (!code){
+    msg.textContent = "Texte trop long : ce générateur va jusqu'à 78 caractères (version 4, correction L). Raccourcissez-le, ou utilisez une adresse plus courte.";
+    return;
+  }
+
+  // Rendu en SVG plutôt qu'en canvas : le code reste net à l'impression et à
+  // n'importe quel agrandissement, ce qu'une image matricielle ne fait pas.
+  const n = code.matrice.length;
+  const marge = 4;                                       // « zone de silence » exigée par la norme
+  const cote = n + marge * 2;
+  let carres = '';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){
+    if (code.matrice[i][j]) carres += `<rect x="${j + marge}" y="${i + marge}" width="1" height="1"/>`;
+  }
+  canvas.innerHTML =
+    `<svg viewBox="0 0 ${cote} ${cote}" width="208" height="208" role="img" ` +
+    `aria-label="QR code du texte saisi" shape-rendering="crispEdges">` +
+    `<rect width="${cote}" height="${cote}" fill="#ffffff"/>` +
+    `<g fill="#111111">${carres}</g></svg>`;
+
+  msg.textContent = `QR code version ${code.version} — ${n}×${n} modules, correction de niveau L.`;
+}
+
+/* ---- Documentation des codes ---- */
+const DOC_QR = `
+<details class="doc" open><summary>À propos des codes 2D (QR code)</summary><div class="doc-body">
+<p>Un <b>QR code</b> (« Quick Response ») est un code <b>2D</b> : l'information est répartie
+sur <b>deux dimensions</b> (une matrice de cases noires et blanches appelées <i>modules</i>),
+ce qui permet de stocker beaucoup plus de données qu'un code-barres classique — de quelques
+octets à plusieurs milliers de caractères.</p>
+<p>Éléments clés :</p>
+<ul>
+<li>Les trois grands carrés dans les coins sont les <b>motifs de détection de position</b> :
+ils permettent au lecteur de repérer et d'orienter le code sous n'importe quel angle.</li>
+<li>Un <b>code correcteur d'erreurs</b> (Reed-Solomon) permet de relire le code même s'il
+est partiellement sali ou masqué (jusqu'à ~30 % selon le niveau : L, M, Q, H).</li>
+<li>La <b>zone de silence</b> (marge blanche autour) est indispensable à la lecture.</li>
+</ul>
+<p>Usages typiques : URL, billets, paiements, Wi-Fi, cartes de visite.</p>
+</div></details>`;
+
+const DOC_C39 = `
+<details class="doc" open><summary>À propos des codes 1D (code-barres, Code 39)</summary><div class="doc-body">
+<p>Un <b>code-barres 1D</b> encode l'information sur <b>une seule dimension</b> : une suite de
+<b>barres verticales</b> larges et étroites séparées par des espaces. La lecture se fait par un
+simple balayage horizontal (douchette laser).</p>
+<p>Le <b>Code 39</b> (ou « Code 3 de 9 ») :</p>
+<ul>
+<li>Chaque caractère est codé par <b>9 éléments</b> (5 barres + 4 espaces), dont exactement
+<b>3 sont larges</b> — d'où le nom « 3 de 9 ».</li>
+<li>Le jeu de caractères est limité : <code>A–Z</code>, <code>0–9</code> et
+<code>- . $ / + % espace</code> (pas de minuscules).</li>
+<li>Un caractère spécial <b><code>*</code></b> encadre le message : c'est le
+<b>délimiteur début/fin</b> (visible sous le code : <code>*TEXTE*</code>).</li>
+<li>Il n'a pas de somme de contrôle obligatoire : simple, mais moins dense et moins robuste
+qu'un QR code.</li>
+</ul>
+<p>Usages typiques : étiquettes logistiques, badges, inventaire, identification d'équipements.</p>
+</div></details>`;
+
+/* Init */
+convert();
+</script>

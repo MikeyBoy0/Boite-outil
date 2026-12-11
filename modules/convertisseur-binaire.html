@@ -1,0 +1,495 @@
+<!--
+title: Convertisseur binaire · hexa · octal · ASCII
+category: outil
+description: Convertit du texte ou des octets entre binaire, hexadécimal, octal, décimal, ASCII/UTF-8 et Base64, avec le détail de chaque octet, le calcul expliqué pas à pas, le codage UTF-8 des accents, l'interprétation signée/non signée et une table ASCII cliquable.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin:0 0 4px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  h3{ font-size:14px; margin:22px 0 10px; }
+  .sub{ margin:0 0 14px; color:var(--text-dim); font-size:13px; line-height:1.55; }
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .caption{ font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); }
+  .bar{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-bottom:10px; }
+  .seg{ display:inline-flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:9px; padding:3px; background:var(--bg); gap:2px; }
+  .seg button{ background:transparent; border:0; color:var(--text-dim); padding:6px 11px; border-radius:6px; cursor:pointer; font-size:13px; font-family:var(--sans); }
+  .seg button:hover{ color:var(--text); }
+  .seg button[aria-pressed="true"]{ background:var(--amber); color:#0c1420; font-weight:700; }
+  select{ background:var(--bg); border:1px solid var(--line); color:var(--text); padding:7px 10px; border-radius:8px; font-size:13px; font-family:var(--sans); }
+  textarea{ width:100%; min-height:84px; resize:vertical; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:10px 12px; border-radius:8px; font-size:14px; font-family:var(--mono); line-height:1.5; }
+  textarea:focus, select:focus{ outline:none; border-color:var(--amber); }
+  .row-btns{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:8px; }
+  .ghost{ background:transparent; border:1px solid var(--line); color:var(--text-dim); padding:5px 11px; border-radius:7px; cursor:pointer; font-size:12.5px; font-family:var(--sans); }
+  .ghost:hover{ color:var(--text); border-color:var(--amber); }
+  label.ck{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--text-dim); cursor:pointer; }
+  .msg{ margin-top:8px; font-size:13px; line-height:1.5; }
+  .msg .err{ color:var(--red); }
+  .msg .warn{ color:var(--amber); }
+  .msg .info{ color:var(--text-dim); }
+
+  .outs{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin-top:14px; }
+  .out{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  .out.src{ border-color:var(--amber); }
+  .out-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .out-head .tagsrc{ font-family:var(--mono); font-size:10px; color:var(--amber); margin-left:6px; }
+  .out-val{ font-family:var(--mono); font-size:13px; color:var(--teal); white-space:pre-wrap; word-break:break-all; max-height:150px; overflow:auto; min-height:20px; }
+  .out-val.empty{ color:var(--text-dim); font-style:italic; }
+  .copy{ flex:none; background:transparent; border:1px solid var(--line); color:var(--text-dim); border-radius:6px; padding:3px 8px; cursor:pointer; font-size:11.5px; font-family:var(--sans); }
+  .copy:hover{ color:var(--text); border-color:var(--amber); }
+  .copy.ok{ color:var(--green); border-color:var(--green); }
+
+  .tbl-wrap{ max-height:360px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  table.bytes{ width:100%; border-collapse:collapse; }
+  table.bytes th, table.bytes td{ padding:6px 10px; border-bottom:1px solid var(--line); text-align:left; font-size:12.5px; font-family:var(--mono); white-space:nowrap; }
+  table.bytes th{ position:sticky; top:0; background:var(--bg-panel); color:var(--amber); font-weight:600; font-size:11px; }
+  table.bytes tbody tr{ cursor:pointer; }
+  table.bytes tbody tr:hover td{ background:var(--bg-panel-2); }
+  table.bytes tbody tr.sel td{ background:color-mix(in srgb, var(--amber) 16%, transparent); }
+  table.bytes td.ch{ color:var(--text); font-family:var(--sans); }
+  .ctl{ font-family:var(--mono); font-size:11px; color:var(--teal); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .bad{ color:var(--red); }
+  .dim{ color:var(--text-dim); }
+
+  .explain{ margin-top:12px; }
+  .explain h4{ margin:0 0 10px; font-size:14px; }
+  .bits{ display:inline-grid; grid-template-columns:repeat(8, 44px); gap:4px; margin:4px 0 10px; }
+  .bit{ text-align:center; border:1px solid var(--line); border-radius:6px; padding:5px 0 3px; background:var(--bg); }
+  .bit b{ display:block; font-family:var(--mono); font-size:17px; }
+  .bit span{ display:block; font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+  .bit.on{ border-color:var(--amber); background:color-mix(in srgb, var(--amber) 14%, transparent); }
+  .bit.on b{ color:var(--amber); }
+  .bit.gap{ margin-left:8px; }
+  .steps{ display:grid; gap:8px; }
+  .step{ display:grid; grid-template-columns:150px 1fr; gap:10px; align-items:baseline; font-size:13px; }
+  .step .k{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); }
+  .step code, .explain code{ font-family:var(--mono); color:var(--teal); }
+  .step .res{ color:var(--amber); font-family:var(--mono); font-weight:700; }
+  .grp{ display:inline-block; padding:0 4px; border:1px dashed var(--line); border-radius:4px; margin:0 1px; font-family:var(--mono); }
+  .grp.s{ border-style:solid; border-color:var(--teal); color:var(--teal); }
+  @media (max-width:600px){ .step{ grid-template-columns:1fr; } .bits{ grid-template-columns:repeat(8, 34px); } }
+
+  .nums{ display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin-top:6px; }
+  .num{ background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .num .v{ font-family:var(--mono); font-size:15px; color:var(--teal); font-weight:700; word-break:break-all; }
+  .num .l{ font-size:11.5px; color:var(--text-dim); }
+
+  .ascii{ display:grid; grid-template-columns:repeat(auto-fill, minmax(62px, 1fr)); gap:4px; padding:12px 15px 14px; }
+  .ac{ background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 2px; text-align:center; cursor:pointer; font-family:var(--sans); color:var(--text); }
+  .ac:hover{ border-color:var(--amber); }
+  .ac b{ display:block; font-size:15px; font-family:var(--mono); min-height:20px; }
+  .ac b.c{ font-size:10.5px; color:var(--teal); line-height:20px; }
+  .ac span{ display:block; font-size:10px; color:var(--text-dim); font-family:var(--mono); }
+
+  details.doc{ margin-top:14px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:11px 15px; font-weight:600; font-size:13.5px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 15px 13px; font-size:13px; line-height:1.6; color:var(--text-dim); }
+  .doc-body b{ color:var(--text); }
+  .doc-body code{ font-family:var(--mono); color:var(--teal); }
+</style>
+
+<h2>🔣 Convertisseur binaire · hexa · octal · ASCII</h2>
+<p class="sub">Saisissez du texte ou des octets dans n'importe quel format : toutes les autres représentations se mettent à jour.
+Cliquez sur une ligne du tableau pour voir le calcul détaillé.</p>
+
+<div class="panel">
+  <div class="bar">
+    <div>
+      <div class="caption" id="lbl-fmt" style="margin-bottom:5px">Format saisi</div>
+      <div class="seg" id="fmt" role="group" aria-labelledby="lbl-fmt"></div>
+    </div>
+    <div>
+      <label class="caption" for="enc" style="display:block;margin-bottom:5px">Codage des caractères</label>
+      <select id="enc">
+        <option value="utf8">UTF-8 (recommandé)</option>
+        <option value="ascii">ASCII (7 bits, 0 à 127)</option>
+        <option value="latin1">Latin-1 / ISO-8859-1 (1 octet)</option>
+      </select>
+    </div>
+  </div>
+  <label for="in" class="caption">Saisie</label>
+  <textarea id="in" spellcheck="false" autocomplete="off"></textarea>
+  <div class="row-btns">
+    <button type="button" class="ghost" id="ex">Exemple</button>
+    <button type="button" class="ghost" id="clear">Effacer</button>
+    <label class="ck"><input type="checkbox" id="o-sep" checked> Séparer les octets</label>
+    <label class="ck"><input type="checkbox" id="o-pre"> Préfixes 0b / 0x / 0o</label>
+    <label class="ck"><input type="checkbox" id="o-up" checked> Hexa en majuscules</label>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+</div>
+
+<div class="outs" id="outs"></div>
+
+<h3>Détail octet par octet <span class="dim" id="nbytes" style="font-weight:400;font-size:12px"></span></h3>
+<div class="tbl-wrap"><table class="bytes" id="tbl"></table></div>
+<div class="panel explain" id="explain"></div>
+
+<div id="numwrap"></div>
+
+<details class="doc" id="ascii-d">
+  <summary>🔤 Table ASCII (0 à 127) — cliquez sur un caractère pour voir son calcul</summary>
+  <div class="ascii" id="ascii"></div>
+</details>
+
+<details class="doc">
+  <summary>📖 Comprendre les bases et les codages</summary>
+  <div class="doc-body">
+    <p><b>Un octet = 8 bits</b>, soit 256 valeurs (0 à 255). Chaque bit a un poids : de gauche à droite
+    128, 64, 32, 16, 8, 4, 2, 1. La valeur décimale est la somme des poids des bits à 1 :
+    <code>01001000</code> = 64 + 8 = <b>72</b>.</p>
+    <p><b>Hexadécimal (base 16)</b> : un chiffre hexa = 4 bits (un « quartet »). On coupe l'octet en deux :
+    <code>0100 1000</code> → 4 et 8 → <code>0x48</code>. Les chiffres vont de 0 à 9 puis A (10) à F (15).</p>
+    <p><b>Octal (base 8)</b> : un chiffre octal = 3 bits. On groupe depuis la droite :
+    <code>01 001 000</code> → 1, 1, 0 → <code>110</code>. On le croise encore dans les droits Linux (chmod 755).</p>
+    <p><b>ASCII</b> associe un caractère aux valeurs 0 à 127 (7 bits) : 65 = « A », 97 = « a », 48 = « 0 ». Les codes 0 à 31
+    et 127 sont des caractères de contrôle (saut de ligne LF = 10, retour chariot CR = 13, tabulation = 9…).</p>
+    <p><b>UTF-8</b> garde l'ASCII tel quel sur 1 octet et code les autres caractères sur 2 à 4 octets :
+    « é » (U+00E9) devient <code>C3 A9</code>. <b>Latin-1</b> code « é » sur un seul octet <code>E9</code> : un même fichier
+    lu avec le mauvais codage affiche « Ã© » au lieu de « é ».</p>
+    <p><b>Base64</b> n'est pas un chiffrement : il transforme des octets en caractères imprimables (pièces jointes de mail,
+    en-têtes HTTP Basic, certificats PEM). N'importe qui peut le décoder.</p>
+  </div>
+</details>
+
+<script>
+const FORMATS = [
+  { id: 'text', label: 'Texte', ex: 'Hé ! ASRC 2026' },
+  { id: 'bin', label: 'Binaire', ex: '01001000 01100101 01101100 01101100 01101111' },
+  { id: 'hex', label: 'Hexadécimal', ex: '48 65 6C 6C 6F 20 E2 9C 93' },
+  { id: 'oct', label: 'Octal', ex: '110 145 154 154 157' },
+  { id: 'dec', label: 'Décimal', ex: '72 101 108 108 111' },
+  { id: 'b64', label: 'Base64', ex: 'QWRtaW46TW90RGVQYXNzZQ==' },
+];
+const CTRL = ['NUL', 'SOH', 'STX', 'ETX', 'EOT', 'ENQ', 'ACK', 'BEL', 'BS', 'HT', 'LF', 'VT', 'FF', 'CR', 'SO', 'SI',
+  'DLE', 'DC1', 'DC2', 'DC3', 'DC4', 'NAK', 'SYN', 'ETB', 'CAN', 'EM', 'SUB', 'ESC', 'FS', 'GS', 'RS', 'US'];
+const CTRL_FR = { 0: 'caractère nul', 7: 'sonnerie (bip)', 8: 'retour arrière', 9: 'tabulation', 10: 'saut de ligne (fin de ligne Linux)',
+  13: 'retour chariot (Windows termine les lignes par CR LF)', 27: 'échappement (séquences de couleur des terminaux)', 127: 'suppression' };
+const W = [128, 64, 32, 16, 8, 4, 2, 1];
+const MAX_ROWS = 512;
+
+const state = { fmt: 'text', enc: 'utf8', sel: 0, bytes: new Uint8Array(0), u8: [] };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hex2 = (b) => { const h = b.toString(16).padStart(2, '0'); return $('o-up').checked ? h.toUpperCase() : h; };
+const bin8 = (b) => b.toString(2).padStart(8, '0');
+const oct3 = (b) => b.toString(8).padStart(3, '0');
+const cpHex = (cp) => 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
+
+/* ------------------------------------------------------------ lecture */
+function splitGroups(s) { return s.split(/[\s,;:_\-|]+/).filter(Boolean); }
+
+function parse(input, fmt, enc) {
+  const warn = [];
+  const out = [];
+  const fail = (m) => ({ bytes: new Uint8Array(0), warn, error: m });
+  if (!input.trim() && fmt !== 'text') return { bytes: new Uint8Array(0), warn, error: null };
+
+  if (fmt === 'text') {
+    if (enc === 'utf8') return { bytes: new TextEncoder().encode(input), warn, error: null };
+    const max = enc === 'ascii' ? 127 : 255;
+    const badChars = [];
+    for (const ch of input) {
+      const cp = ch.codePointAt(0);
+      if (cp > max) { if (!badChars.includes(ch)) badChars.push(ch); } else out.push(cp);
+    }
+    if (badChars.length) {
+      return fail(badChars.slice(0, 5).map((c) => `« ${c} » (${cpHex(c.codePointAt(0))})`).join(', ') +
+        (enc === 'ascii' ? ' n\'existe pas en ASCII (0 à 127). Choisissez UTF-8 ou Latin-1.' : ' n\'existe pas en Latin-1 (0 à 255). Choisissez UTF-8.'));
+    }
+    return { bytes: Uint8Array.from(out), warn, error: null };
+  }
+
+  if (fmt === 'b64') {
+    let s = input.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    if (/[^A-Za-z0-9+/=]/.test(s)) return fail('Base64 invalide : seuls A-Z, a-z, 0-9, +, / et = sont permis.');
+    if (s.length % 4 === 1) return fail('Base64 invalide : longueur incorrecte.');
+    s = s.replace(/=+$/, '');
+    s += '='.repeat((4 - (s.length % 4)) % 4);
+    try {
+      const raw = atob(s);
+      return { bytes: Uint8Array.from(raw, (c) => c.charCodeAt(0)), warn, error: null };
+    } catch (e) { return fail('Base64 invalide.'); }
+  }
+
+  if (fmt === 'bin') {
+    const s = input.replace(/0b/gi, ' ');
+    const bad = s.match(/[^01\s,;:_\-|]/);
+    if (bad) return fail(`« ${bad[0]} » n'est pas un chiffre binaire : seuls 0 et 1 sont acceptés.`);
+    for (let g of splitGroups(s)) {
+      if (g.length > 8) {
+        const n = Math.ceil(g.length / 8) * 8;
+        if (g.length !== n) warn.push(`Groupe de ${g.length} bits complété à gauche par des 0 (${n} bits = ${n / 8} octets).`);
+        g = g.padStart(n, '0');
+        for (let i = 0; i < g.length; i += 8) out.push(parseInt(g.slice(i, i + 8), 2));
+      } else out.push(parseInt(g, 2));
+    }
+    return { bytes: Uint8Array.from(out), warn, error: null };
+  }
+
+  if (fmt === 'hex') {
+    const s = input.replace(/0x|\\x|%|#|h\b/gi, ' ');
+    const bad = s.match(/[^0-9a-f\s,;:_\-|]/i);
+    if (bad) return fail(`« ${bad[0]} » n'est pas un chiffre hexadécimal (0-9, A-F).`);
+    for (let g of splitGroups(s)) {
+      if (g.length > 2) {
+        if (g.length % 2) { warn.push(`« ${g} » a un nombre impair de chiffres : un 0 a été ajouté devant.`); g = '0' + g; }
+        for (let i = 0; i < g.length; i += 2) out.push(parseInt(g.slice(i, i + 2), 16));
+      } else out.push(parseInt(g, 16));
+    }
+    return { bytes: Uint8Array.from(out), warn, error: null };
+  }
+
+  const base = fmt === 'oct' ? 8 : 10;
+  const s = fmt === 'oct' ? input.replace(/0o/gi, ' ') : input;
+  const bad = s.match(fmt === 'oct' ? /[^0-7\s,;:_\-|]/ : /[^0-9\s,;:_\-|]/);
+  if (bad) return fail(`« ${bad[0]} » n'est pas un chiffre ${fmt === 'oct' ? 'octal (0 à 7)' : 'décimal'}.`);
+  for (const g of splitGroups(s)) {
+    const v = parseInt(g, base);
+    if (v > 255) return fail(`« ${g} » vaut ${v} : un octet ne dépasse pas 255 (${fmt === 'oct' ? '377 en octal' : 'FF en hexa'}). Séparez les octets par des espaces.`);
+    out.push(v);
+  }
+  return { bytes: Uint8Array.from(out), warn, error: null };
+}
+
+/* Analyse UTF-8 : pour chaque octet, le caractère auquel il appartient. */
+function utf8Map(bytes) {
+  const info = new Array(bytes.length);
+  const MIN = [0, 0, 0x80, 0x800, 0x10000];
+  let i = 0;
+  while (i < bytes.length) {
+    const b = bytes[i];
+    const len = b < 0x80 ? 1 : (b >> 5) === 6 ? 2 : (b >> 4) === 14 ? 3 : (b >> 3) === 30 ? 4 : 0;
+    let cp = len === 1 ? b : len === 2 ? b & 0x1f : len === 3 ? b & 0x0f : len === 4 ? b & 0x07 : -1;
+    let ok = len > 0 && i + len <= bytes.length;
+    for (let k = 1; ok && k < len; k++) {
+      const c = bytes[i + k];
+      if ((c >> 6) !== 2) ok = false; else cp = (cp << 6) | (c & 0x3f);
+    }
+    if (ok && (cp < MIN[len] || (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff)) ok = false;
+    if (!ok) { info[i] = { start: i, len: 1, pos: 0, cp: -1, valid: false }; i++; continue; }
+    for (let k = 0; k < len; k++) info[i + k] = { start: i, len, pos: k, cp, valid: true };
+    i += len;
+  }
+  return info;
+}
+
+/* ------------------------------------------------------------ sorties */
+function toText(bytes, enc) {
+  if (enc === 'utf8') return new TextDecoder('utf-8').decode(bytes);
+  let s = '';
+  for (const b of bytes) s += (enc === 'ascii' && b > 127) ? '�' : String.fromCharCode(b);
+  return s;
+}
+function toB64(bytes) {
+  let raw = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(raw);
+}
+function outputs(bytes) {
+  const sep = $('o-sep').checked ? ' ' : '';
+  const pre = $('o-pre').checked;
+  const arr = Array.from(bytes);
+  return {
+    text: toText(bytes, state.enc),
+    bin: arr.map((b) => (pre ? '0b' : '') + bin8(b)).join(sep),
+    hex: arr.map((b) => (pre ? '0x' : '') + hex2(b)).join(sep),
+    oct: arr.map((b) => (pre ? '0o' : '') + oct3(b)).join(sep || ' '),
+    dec: arr.join(' '),
+    b64: toB64(bytes),
+  };
+}
+
+/* Nom lisible d'un octet dans le codage choisi (pour le tableau). */
+function charCell(i) {
+  const b = state.bytes[i];
+  if (b < 32) return `<span class="ctl">${CTRL[b]}</span>`;
+  if (b === 32) return '<span class="ctl">espace</span>';
+  if (b === 127) return '<span class="ctl">DEL</span>';
+  if (b < 128) return esc(String.fromCharCode(b));
+  if (state.enc === 'ascii') return '<span class="bad">hors ASCII</span>';
+  if (state.enc === 'latin1') return b < 160 ? '<span class="ctl">C1</span>' : esc(String.fromCharCode(b));
+  const u = state.u8[i];
+  if (!u.valid) return '<span class="bad">� invalide</span>';
+  return (u.pos === 0 ? esc(String.fromCodePoint(u.cp)) + ' ' : '<span class="dim">↳ </span>') +
+    `<span class="dim">${u.pos + 1}/${u.len}</span>`;
+}
+
+/* ------------------------------------------------------------ rendu */
+function render() {
+  const res = parse($('in').value, state.fmt, state.enc);
+  const msg = [];
+  if (res.error) msg.push(`<div class="err">⚠ ${esc(res.error)}</div>`);
+  res.warn.forEach((w) => msg.push(`<div class="warn">ℹ ${esc(w)}</div>`));
+  state.bytes = res.error ? state.bytes : res.bytes;
+  if (res.error) state.bytes = new Uint8Array(0);
+  state.u8 = utf8Map(state.bytes);
+  if (!res.error && state.enc === 'utf8' && state.u8.some((u) => !u.valid)) {
+    msg.push('<div class="warn">ℹ Certains octets ne forment pas une séquence UTF-8 valide (affichés « � »). Essayez le codage Latin-1.</div>');
+  }
+  if (!res.error && state.bytes.length) {
+    const chars = state.enc === 'utf8' ? state.u8.filter((u) => u.pos === 0).length : state.bytes.length;
+    msg.push(`<div class="info">${state.bytes.length} octet${state.bytes.length > 1 ? 's' : ''} = ${state.bytes.length * 8} bits · ${chars} caractère${chars > 1 ? 's' : ''}</div>`);
+  }
+  $('msg').innerHTML = msg.join('');
+  if (state.sel >= state.bytes.length) state.sel = 0;
+
+  const o = outputs(state.bytes);
+  $('outs').innerHTML = FORMATS.map((f) => {
+    const v = o[f.id];
+    const label = f.id === 'text' ? 'Texte (' + $('enc').selectedOptions[0].textContent.split(' (')[0] + ')' : f.label;
+    return `<div class="out${f.id === state.fmt ? ' src' : ''}"><div class="out-head"><span class="caption">${esc(label)}` +
+      `${f.id === state.fmt ? '<span class="tagsrc">← saisie</span>' : ''}</span>` +
+      `<button type="button" class="copy" data-k="${f.id}">Copier</button></div>` +
+      `<div class="out-val${v ? '' : ' empty'}">${v ? esc(v) : '—'}</div></div>`;
+  }).join('');
+  state.out = o;
+
+  renderTable();
+  renderExplain(state.bytes.length ? state.bytes[state.sel] : null, state.bytes.length ? state.sel : -1);
+  renderNumbers();
+}
+
+function renderTable() {
+  const n = state.bytes.length;
+  $('nbytes').textContent = n > MAX_ROWS ? `(${MAX_ROWS} premiers sur ${n})` : '';
+  if (!n) { $('tbl').innerHTML = '<tbody><tr><td class="dim" style="cursor:default">Aucun octet : saisissez quelque chose ci-dessus.</td></tr></tbody>'; return; }
+  let rows = '';
+  for (let i = 0; i < Math.min(n, MAX_ROWS); i++) {
+    const b = state.bytes[i];
+    rows += `<tr data-i="${i}" class="${i === state.sel ? 'sel' : ''}"><td class="dim">${i + 1}</td><td class="ch">${charCell(i)}</td>` +
+      `<td>${b}</td><td>${hex2(b)}</td><td>${oct3(b)}</td><td>${bin8(b).slice(0, 4)} ${bin8(b).slice(4)}</td></tr>`;
+  }
+  $('tbl').innerHTML = '<thead><tr><th>N°</th><th>Caractère</th><th>Décimal</th><th>Hexa</th><th>Octal</th><th>Binaire</th></tr></thead><tbody>' + rows + '</tbody>';
+}
+
+/* Explication pas à pas d'une valeur d'octet. idx = position dans la saisie, -1 = depuis la table ASCII. */
+function renderExplain(b, idx) {
+  if (b === null) { $('explain').innerHTML = '<span class="dim">Le calcul détaillé d\'un octet s\'affichera ici.</span>'; return; }
+  const bits = bin8(b);
+  const ones = W.filter((w, k) => bits[k] === '1');
+  const grid = bits.split('').map((d, k) => `<div class="bit${d === '1' ? ' on' : ''}${k === 4 ? ' gap' : ''}"><b>${d}</b><span>${W[k]}</span></div>`).join('');
+  const n1 = parseInt(bits.slice(0, 4), 2), n2 = parseInt(bits.slice(4), 2);
+  const nib = (v) => v > 9 ? `${v} = ${v.toString(16).toUpperCase()}` : String(v);
+  const o1 = bits.slice(0, 2), o2 = bits.slice(2, 5), o3 = bits.slice(5);
+
+  let chr;
+  if (b < 32 || b === 127) chr = `Code ${b} = caractère de contrôle <b>${b === 127 ? 'DEL' : CTRL[b]}</b>${CTRL_FR[b] ? ' — ' + CTRL_FR[b] : ''} (non imprimable).`;
+  else if (b < 128) chr = `Code ASCII ${b} → « <b>${esc(b === 32 ? 'espace' : String.fromCharCode(b))}</b> »` +
+    (b >= 65 && b <= 90 ? ` (la minuscule est ${b + 32} : seul le bit de poids 32 change)` : b >= 97 && b <= 122 ? ` (la majuscule est ${b - 32} : seul le bit de poids 32 change)` : b >= 48 && b <= 57 ? ` (le chiffre ${b - 48} : code − 48)` : '') + '.';
+  else if (idx === -1 || state.enc === 'ascii') chr = `${b} dépasse 127 : <b>hors ASCII</b>, qui ne code que 7 bits. Il faut un autre codage (UTF-8, Latin-1…).`;
+  else if (state.enc === 'latin1') chr = b < 160 ? `En Latin-1, 128 à 159 sont des caractères de contrôle (C1), non imprimables.` : `En Latin-1, ${b} → « <b>${esc(String.fromCharCode(b))}</b> » (même numéro que dans Unicode : ${cpHex(b)}).`;
+  else {
+    const u = state.u8[idx];
+    if (!u.valid) chr = `Octet <b>invalide en UTF-8</b> à cet endroit : ${b >> 6 === 2 ? 'un octet de continuation (10xxxxxx) doit suivre un octet de début.' : 'la séquence annoncée par ses premiers bits est incomplète ou incorrecte.'}`;
+    else {
+      const seq = Array.from(state.bytes.slice(u.start, u.start + u.len));
+      const headBits = [0, 1, 3, 4, 5][u.len];
+      const parts = seq.map((x, k) => { const s = bin8(x); const h = k === 0 ? headBits : 2; return `<span class="grp s">${s.slice(0, h)}</span><span class="grp">${s.slice(h)}</span>`; }).join(' ');
+      const useful = seq.map((x, k) => bin8(x).slice(k === 0 ? headBits : 2)).join('');
+      chr = `Octet ${u.pos + 1} sur ${u.len} du caractère « <b>${esc(String.fromCodePoint(u.cp))}</b> » (${cpHex(u.cp)}).<br>` +
+        `Séquence UTF-8 : ${parts}<br><span class="dim">Bits de structure (cadre plein) : le 1er octet annonce la longueur (110 = 2 octets, 1110 = 3, 11110 = 4), les suivants commencent par 10.</span><br>` +
+        `Bits utiles mis bout à bout : <code>${useful.replace(/^0+(?=.)/, '')}</code>₂ = <b>${u.cp}</b> = ${cpHex(u.cp)}.`;
+    }
+  }
+
+  $('explain').innerHTML = `<h4>${idx >= 0 ? `Octet n° ${idx + 1}` : 'Valeur'} : <code>0x${hex2(b)}</code></h4>` +
+    `<div class="bits">${grid}</div>` +
+    '<div class="steps">' +
+    `<div class="step"><span class="k">Binaire → décimal</span><span>Somme des poids des bits à 1 : ${ones.length ? ones.join(' + ') : '0'} = <span class="res">${b}</span></span></div>` +
+    `<div class="step"><span class="k">Binaire → hexa</span><span>Deux quartets : <span class="grp">${bits.slice(0, 4)}</span> <span class="grp">${bits.slice(4)}</span> → ${nib(n1)} et ${nib(n2)} → <span class="res">0x${hex2(b)}</span></span></div>` +
+    `<div class="step"><span class="k">Binaire → octal</span><span>Groupes de 3 depuis la droite : <span class="grp">${o1}</span> <span class="grp">${o2}</span> <span class="grp">${o3}</span> → ${parseInt(o1, 2)}, ${parseInt(o2, 2)}, ${parseInt(o3, 2)} → <span class="res">${oct3(b)}</span></span></div>` +
+    `<div class="step"><span class="k">Décimal → binaire</span><span>Divisions successives par 2, restes lus de bas en haut : ${divs(b)}</span></div>` +
+    `<div class="step"><span class="k">Caractère</span><span>${chr}</span></div>` +
+    '</div>';
+}
+
+function divs(b) {
+  if (b === 0) return '0 → <span class="res">0</span>';
+  const r = [];
+  let v = b;
+  while (v > 0) { r.push(`${v} ÷ 2 = ${Math.floor(v / 2)} reste <b>${v % 2}</b>`); v = Math.floor(v / 2); }
+  return `<span class="dim">${r.join(' · ')}</span> → <span class="res">${b.toString(2)}</span>`;
+}
+
+/* Lecture des octets comme un seul nombre (1 à 8 octets). */
+function renderNumbers() {
+  const n = state.bytes.length;
+  if (n < 1 || n > 8) { $('numwrap').innerHTML = ''; return; }
+  const arr = Array.from(state.bytes);
+  const toBig = (a) => a.reduce((acc, x) => (acc << 8n) | BigInt(x), 0n);
+  const be = toBig(arr), le = toBig(arr.slice().reverse());
+  const bits = BigInt(8 * n);
+  const signed = (v) => (v >= (1n << (bits - 1n)) ? v - (1n << bits) : v);
+  const fmt = (v) => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const sbe = signed(be);
+  $('numwrap').innerHTML = `<h3>Lu comme un nombre de ${n} octet${n > 1 ? 's' : ''} (${8 * n} bits)</h3><div class="panel">` +
+    '<div class="nums">' +
+    `<div class="num"><div class="l">Non signé (gros-boutiste)</div><div class="v">${fmt(be)}</div></div>` +
+    `<div class="num"><div class="l">Signé, complément à 2</div><div class="v">${fmt(sbe)}</div></div>` +
+    (n > 1 ? `<div class="num"><div class="l">Non signé (petit-boutiste)</div><div class="v">${fmt(le)}</div></div>` : '') +
+    `<div class="num"><div class="l">Plage possible sur ${8 * n} bits</div><div class="v" style="font-size:12.5px">0 à ${fmt((1n << bits) - 1n)}<br>${fmt(-(1n << (bits - 1n)))} à ${fmt((1n << (bits - 1n)) - 1n)}</div></div>` +
+    '</div><p class="sub" style="margin:10px 0 0">' +
+    (sbe < 0n ? `Le bit de poids fort vaut 1 : en complément à 2, le nombre est <b>négatif</b> et vaut ${fmt(be)} − 2<sup>${8 * n}</sup> = ${fmt(sbe)}. `
+      : 'Le bit de poids fort vaut 0 : signé ou non, la valeur est la même. ') +
+    (n > 1 ? '<b>Gros-boutiste</b> (big-endian) : l\'octet de poids fort en premier, l\'ordre des protocoles réseau. <b>Petit-boutiste</b> (little-endian) : l\'inverse, l\'ordre de la mémoire des processeurs x86.' : '') +
+    '</p></div>';
+}
+
+function renderAscii() {
+  let h = '';
+  for (let b = 0; b < 128; b++) {
+    const ch = b < 32 ? `<b class="c">${CTRL[b]}</b>` : b === 32 ? '<b class="c">SP</b>' : b === 127 ? '<b class="c">DEL</b>' : `<b>${esc(String.fromCharCode(b))}</b>`;
+    h += `<button type="button" class="ac" data-b="${b}" title="${b} = 0x${b.toString(16).toUpperCase().padStart(2, '0')}">${ch}<span>${b} · ${b.toString(16).toUpperCase().padStart(2, '0')}</span></button>`;
+  }
+  $('ascii').innerHTML = h;
+}
+
+/* ------------------------------------------------------------ copie */
+function copyText(text, el) {
+  const done = () => { const t = el.textContent; el.classList.add('ok'); el.textContent = 'Copié ✓'; setTimeout(() => { el.classList.remove('ok'); el.textContent = t; }, 1200); };
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { /* rien */ }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+/* ------------------------------------------------------------ événements */
+function setFormat(fmt, convert) {
+  // En changeant de format, on convertit la saisie actuelle pour ne rien perdre.
+  if (convert && state.out && state.bytes.length) $('in').value = state.out[fmt];
+  state.fmt = fmt;
+  $('fmt').innerHTML = FORMATS.map((f) => `<button type="button" data-f="${f.id}" aria-pressed="${f.id === fmt}">${f.label}</button>`).join('');
+  $('in').placeholder = 'Ex. : ' + FORMATS.find((f) => f.id === fmt).ex;
+  render();
+}
+$('fmt').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) setFormat(b.dataset.f, true); });
+$('enc').addEventListener('change', (e) => { state.enc = e.target.value; render(); });
+$('in').addEventListener('input', () => { state.sel = 0; render(); });
+['o-sep', 'o-pre', 'o-up'].forEach((id) => $(id).addEventListener('change', render));
+$('ex').addEventListener('click', () => { $('in').value = FORMATS.find((f) => f.id === state.fmt).ex; state.sel = 0; render(); });
+$('clear').addEventListener('click', () => { $('in').value = ''; render(); $('in').focus(); });
+$('outs').addEventListener('click', (e) => { const b = e.target.closest('.copy'); if (b) copyText(state.out[b.dataset.k], b); });
+$('tbl').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+  state.sel = +tr.dataset.i;
+  $('tbl').querySelectorAll('tr.sel').forEach((r) => r.classList.remove('sel'));
+  tr.classList.add('sel');
+  renderExplain(state.bytes[state.sel], state.sel);
+});
+$('ascii').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-b]'); if (!b) return;
+  renderExplain(+b.dataset.b, -1);
+  $('explain').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+renderAscii();
+$('in').value = FORMATS[0].ex;
+setFormat('text', false);
+</script>

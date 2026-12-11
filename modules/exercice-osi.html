@@ -1,0 +1,229 @@
+<!--
+title: Exercice — les 7 couches OSI
+category: exercice
+description: Face à des scénarios variés (câble, adresse IP, chiffrement TLS, cookie de session…), retrouvez la couche du modèle OSI concernée. Score, correction expliquée et rappel intégré des 7 couches.
+-->
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:8px; color:var(--text); font-family:var(--sans); }
+  h2{ margin-top:0; font-size:18px; display:flex; align-items:center; gap:8px; }
+  .bar{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .score{ font-family:var(--mono); font-size:13px; color:var(--text-dim); }
+  .score strong{ color:var(--amber); font-size:15px; }
+
+  .panel{ background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  .caption{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); margin-bottom:10px; }
+  .scenario{ font-size:16px; font-weight:600; line-height:1.5; }
+  .scenario .q{ color:var(--amber); font-style:normal; }
+
+  .layers{ display:grid; grid-template-columns:1fr; gap:8px; margin-top:16px; }
+  @media (min-width:520px){ .layers{ grid-template-columns:1fr 1fr; } }
+  .layer{ display:flex; align-items:center; gap:10px; text-align:left; border:1px solid var(--line);
+          border-radius:9px; padding:10px 12px; background:var(--bg-panel-2); color:var(--text);
+          cursor:pointer; font-size:13.5px; }
+  .layer:hover{ border-color:var(--amber); }
+  .layer.sel{ border-color:var(--amber); background:color-mix(in srgb, var(--amber) 14%, transparent); }
+  .layer.good{ border-color:var(--green); color:var(--green); background:transparent; }
+  .layer.bad{ border-color:var(--red); color:var(--red); background:transparent; }
+  .layer .num{ font-family:var(--mono); font-weight:700; font-size:15px; width:22px; height:22px; flex-shrink:0;
+               display:flex; align-items:center; justify-content:center; border-radius:6px;
+               background:var(--bg); border:1px solid var(--line); }
+  .layer .lname b{ display:block; }
+  .layer .lname small{ color:var(--text-dim); font-size:11px; }
+
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  button.act{ background:var(--amber); border:none; color:#0c1420; font-weight:700; padding:10px 20px;
+          border-radius:8px; cursor:pointer; font-size:14px; }
+  button.act:hover{ opacity:.88; }
+  button.act.ghost{ background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  button.act:disabled{ opacity:.45; cursor:default; }
+
+  .verdict{ margin-top:14px; padding:12px 16px; border-radius:8px; font-size:13.5px; line-height:1.55; display:none; }
+  .verdict.win{ display:block; border:1px solid var(--green); color:var(--green); }
+  .verdict.lose{ display:block; border:1px solid var(--red); color:var(--red); }
+  .verdict .why{ color:var(--text-dim); margin-top:6px; display:block; }
+  .verdict b{ color:var(--text); }
+
+  details.doc{ margin-top:18px; border:1px solid var(--line); border-radius:10px; background:var(--bg-panel); }
+  details.doc > summary{ cursor:pointer; padding:12px 16px; font-weight:600; font-size:14px; list-style:none; }
+  details.doc > summary::-webkit-details-marker{ display:none; }
+  details.doc > summary::before{ content:'▸ '; color:var(--amber); }
+  details.doc[open] > summary::before{ content:'▾ '; }
+  .doc-body{ padding:0 16px 12px; }
+  table.osi{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.osi th, table.osi td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.osi th{ color:var(--text-dim); font-weight:600; font-family:var(--mono); font-size:11px; text-transform:uppercase; }
+  table.osi td.n{ font-family:var(--mono); color:var(--teal); font-weight:700; }
+  table.osi code{ font-family:var(--mono); font-size:11.5px; color:var(--amber); }
+  .mnemo{ margin-top:12px; font-size:12.5px; color:var(--text-dim); }
+  .mnemo b{ color:var(--teal); }
+</style>
+
+<h2>🕸️ Exercice — les 7 couches OSI</h2>
+
+<div class="bar">
+  <div style="font-size:13px; color:var(--text-dim); max-width:420px;">
+    Lisez le scénario et cliquez sur la couche du modèle OSI concernée.
+  </div>
+  <div class="score">Réussis : <strong id="sOk">0</strong> / <span id="sTot">0</span> · série : <strong id="sStreak">0</strong></div>
+</div>
+
+<div class="panel">
+  <div class="caption">Scénario</div>
+  <div class="scenario" id="scenario">—</div>
+
+  <div class="layers" id="layers"></div>
+
+  <div class="actions">
+    <button class="act" id="btnCheck" onclick="check()">Valider</button>
+    <button class="act ghost" id="btnNext" onclick="nextQuestion()">Scénario suivant →</button>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+</div>
+
+<details class="doc">
+  <summary>📖 Documentation — rappel des 7 couches OSI</summary>
+  <div class="doc-body">
+    <table class="osi">
+      <tr><th>N°</th><th>Couche</th><th>Rôle</th><th>Exemples (protocoles / unité / matériel)</th></tr>
+      <tr><td class="n">7</td><td><b>Application</b></td><td>Interface avec les logiciels et l'utilisateur.</td><td><code>HTTP</code> <code>DNS</code> <code>SMTP</code> <code>FTP</code> · données</td></tr>
+      <tr><td class="n">6</td><td><b>Présentation</b></td><td>Format, encodage, chiffrement, compression.</td><td><code>TLS/SSL</code> <code>JPEG</code> <code>ASCII</code> <code>UTF-8</code></td></tr>
+      <tr><td class="n">5</td><td><b>Session</b></td><td>Ouvre, maintient et ferme les sessions/dialogues.</td><td><code>NetBIOS</code> <code>RPC</code> · cookies de session</td></tr>
+      <tr><td class="n">4</td><td><b>Transport</b></td><td>Segmentation, fiabilité, ports, bout-en-bout.</td><td><code>TCP</code> <code>UDP</code> · segment · ports</td></tr>
+      <tr><td class="n">3</td><td><b>Réseau</b></td><td>Adressage logique et routage entre réseaux.</td><td><code>IP</code> <code>ICMP</code> · paquet · routeur</td></tr>
+      <tr><td class="n">2</td><td><b>Liaison</b></td><td>Adressage physique (MAC) sur le lien local.</td><td><code>Ethernet</code> <code>ARP</code> <code>VLAN</code> · trame · switch</td></tr>
+      <tr><td class="n">1</td><td><b>Physique</b></td><td>Bits sur le support : câbles, signaux, connecteurs.</td><td>Câble RJ45, fibre, Wi-Fi radio, hub · bit</td></tr>
+    </table>
+    <div class="mnemo">
+      Moyen mnémotechnique (7 → 1) : <b>« Application Présente Session Transport Réseau Liaison Physique »</b>.
+      En anglais (1 → 7) : <b>Please Do Not Throw Sausage Pizza Away</b>.
+    </div>
+  </div>
+</details>
+
+<script>
+function randInt(n){
+  const limit = Math.floor(0xFFFFFFFF / n) * n;
+  const buf = new Uint32Array(1); let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+  return v % n;
+}
+function pick(arr){ return arr[randInt(arr.length)]; }
+
+const LAYERS = [
+  { n:7, name:'Application',  hint:'HTTP, DNS, mail…' },
+  { n:6, name:'Présentation', hint:'chiffrement, format' },
+  { n:5, name:'Session',      hint:'ouverture/dialogue' },
+  { n:4, name:'Transport',    hint:'TCP/UDP, ports' },
+  { n:3, name:'Réseau',       hint:'IP, routage' },
+  { n:2, name:'Liaison',      hint:'MAC, trame, switch' },
+  { n:1, name:'Physique',     hint:'câble, signal, bit' },
+];
+
+/* Banque de scénarios. `layer` = numéro de couche attendu. */
+const BANK = [
+  { s:"Un technicien remplace un câble RJ45 défectueux entre un PC et la prise murale.", layer:1, why:"Le câblage, les connecteurs et les signaux électriques relèvent de la couche physique." },
+  { s:"Une carte réseau convertit les données en signaux électriques envoyés sur le fil de cuivre.", layer:1, why:"La transmission des bits bruts sur le support est la couche physique." },
+  { s:"On mesure l'atténuation d'un signal lumineux sur un brin de fibre optique.", layer:1, why:"La fibre, la lumière et l'atténuation du signal sont physiques (couche 1)." },
+  { s:"Un point d'accès Wi-Fi émet ses ondes radio sur le canal 6 en 2,4 GHz.", layer:1, why:"La modulation radio et la fréquence porteuse sont de la couche physique." },
+
+  { s:"Un switch consulte l'adresse MAC de destination pour transférer la trame vers le bon port.", layer:2, why:"L'adressage MAC et la commutation de trames sur le lien local = couche liaison (2)." },
+  { s:"Le protocole ARP résout une adresse IP en adresse MAC sur le réseau local.", layer:2, why:"ARP fait le lien IP↔MAC au niveau de la couche liaison (2)." },
+  { s:"On configure des VLAN pour isoler le trafic sur un commutateur.", layer:2, why:"Le tag VLAN (802.1Q) et la commutation opèrent en couche liaison (2)." },
+  { s:"Une trame Ethernet est rejetée car sa somme de contrôle FCS est erronée.", layer:2, why:"La trame et son contrôle d'erreur FCS appartiennent à la couche liaison (2)." },
+
+  { s:"Un routeur choisit le prochain saut d'un paquet grâce à sa table de routage.", layer:3, why:"Le routage et l'adressage logique IP sont la couche réseau (3)." },
+  { s:"Une machine reçoit un message ICMP « Destination injoignable » après un ping.", layer:3, why:"ICMP et le ping fonctionnent au niveau de la couche réseau (3)." },
+  { s:"On découpe un réseau en sous-réseaux avec un masque /26.", layer:3, why:"Le sous-réseautage et l'adressage IP relèvent de la couche réseau (3)." },
+  { s:"Un paquet est fragmenté car sa taille dépasse le MTU du lien à traverser.", layer:3, why:"La fragmentation IP est gérée par la couche réseau (3)." },
+
+  { s:"Une connexion s'ouvre par une poignée de main en trois temps (SYN, SYN-ACK, ACK).", layer:4, why:"Le handshake TCP et la fiabilité bout-en-bout sont la couche transport (4)." },
+  { s:"Le pare-feu autorise le trafic entrant sur le port 443 et bloque le port 23.", layer:4, why:"Les numéros de port identifient les services au niveau du transport (4)." },
+  { s:"Une application de streaming choisit UDP pour réduire la latence, quitte à perdre des paquets.", layer:4, why:"Le choix TCP/UDP et la segmentation relèvent de la couche transport (4)." },
+  { s:"Un segment TCP perdu est retransmis après expiration d'un délai.", layer:4, why:"La retransmission et le contrôle de flux sont la couche transport (4)." },
+
+  { s:"Après authentification, un identifiant de session est conservé pour maintenir le dialogue ouvert.", layer:5, why:"L'établissement et le maintien de la session sont la couche session (5)." },
+  { s:"Un appel de procédure distante (RPC) coordonne le début et la fin d'un échange entre deux hôtes.", layer:5, why:"RPC et la gestion du dialogue relèvent de la couche session (5)." },
+  { s:"Une visioconférence rétablit le dialogue au point d'interruption après une micro-coupure.", layer:5, why:"La reprise et la synchronisation du dialogue sont la couche session (5)." },
+
+  { s:"Un navigateur négocie une connexion TLS et chiffre les données avant l'envoi.", layer:6, why:"Le chiffrement/déchiffrement TLS relève de la couche présentation (6)." },
+  { s:"Une image est compressée au format JPEG avant d'être transmise.", layer:6, why:"Le format et la compression des données sont la couche présentation (6)." },
+  { s:"Du texte est converti d'UTF-8 vers un autre encodage pour être interprété correctement.", layer:6, why:"L'encodage et la représentation des données = couche présentation (6)." },
+
+  { s:"Un utilisateur saisit une URL et son navigateur envoie une requête HTTP GET.", layer:7, why:"HTTP et l'interaction avec l'utilisateur sont la couche application (7)." },
+  { s:"Un client de messagerie envoie un courriel via le protocole SMTP.", layer:7, why:"SMTP est un protocole de la couche application (7)." },
+  { s:"Le système interroge un serveur DNS pour résoudre « exemple.fr » en adresse IP.", layer:7, why:"DNS est un service applicatif (couche 7)." },
+  { s:"Un logiciel télécharge un fichier depuis un serveur FTP.", layer:7, why:"FTP est un protocole de la couche application (7)." },
+];
+
+let cur = null, selected = null, answered = false;
+let stats = { ok:0, total:0, streak:0 };
+const $ = id => document.getElementById(id);
+
+function renderLayers(){
+  $('layers').innerHTML = LAYERS.map(l =>
+    `<button class="layer" data-n="${l.n}" onclick="selectLayer(${l.n})">
+       <span class="num">${l.n}</span>
+       <span class="lname"><b>${l.name}</b><small>${l.hint}</small></span>
+     </button>`).join('');
+}
+
+function selectLayer(n){
+  if (answered) return;
+  selected = n;
+  document.querySelectorAll('#layers .layer').forEach(el =>
+    el.classList.toggle('sel', parseInt(el.dataset.n) === n));
+}
+
+let order = [], oi = 0;
+function reshuffle(){
+  order = BANK.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--){ const j = randInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  oi = 0;
+}
+
+function nextQuestion(){
+  answered = false; selected = null;
+  $('verdict').className = 'verdict'; $('verdict').innerHTML = '';
+  $('btnCheck').disabled = false;
+  if (oi >= order.length) reshuffle();
+  cur = BANK[order[oi++]];
+  $('scenario').innerHTML = escapeHtml(cur.s) + ' <span class="q">Quelle couche&nbsp;?</span>';
+  renderLayers();
+}
+
+function check(){
+  if (answered) return;
+  if (selected === null) return;   // rien sélectionné
+  answered = true;
+  $('btnCheck').disabled = true;
+  stats.total++;
+  const won = selected === cur.layer;
+
+  document.querySelectorAll('#layers .layer').forEach(el => {
+    const n = parseInt(el.dataset.n);
+    el.classList.remove('sel');
+    if (n === cur.layer) el.classList.add('good');
+    else if (n === selected) el.classList.add('bad');
+  });
+
+  if (won){ stats.ok++; stats.streak++; } else { stats.streak = 0; }
+  $('sOk').textContent = stats.ok;
+  $('sTot').textContent = stats.total;
+  $('sStreak').textContent = stats.streak;
+
+  const correct = LAYERS.find(l => l.n === cur.layer);
+  const v = $('verdict');
+  v.className = 'verdict ' + (won ? 'win' : 'lose');
+  v.innerHTML = (won ? '✅ Correct. ' : '❌ Raté. ') +
+    `Couche <b>${correct.n} — ${correct.name}</b>. <span class="why">${escapeHtml(cur.why)}</span>`;
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+reshuffle();
+nextQuestion();
+</script>
