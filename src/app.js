@@ -41,6 +41,7 @@
     nav: $('nav'), content: $('content'), crumbs: $('crumbs'), q: $('q'),
     actions: $('tb-actions'), count: $('brand-count'), pop: $('theme-pop'), updPop: $('upd-pop'),
     btnTheme: $('btn-theme'), btnAdd: $('btn-add'), btnFolder: $('btn-folder'), btnUpdate: $('btn-update'), updPip: $('upd-pip'),
+    btnInstall: $('btn-install'),
     drop: $('drop'), toast: $('toast'), file: $('file-input'),
   };
   var state = { modules: [], bySlug: new Map(), query: '', current: null, frame: null, folder: '' };
@@ -87,12 +88,22 @@
   }
 
   var toastTimer;
-  function toast(msg, isError) {
+  /* action (facultative) : { label, run } → bouton dans le message, qui reste affiché plus longtemps. */
+  function toast(msg, isError, action) {
     els.toast.textContent = msg;
+    if (action) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-act';
+      b.textContent = action.label;
+      b.addEventListener('click', function () { els.toast.classList.remove('show'); action.run(); });
+      els.toast.appendChild(b);
+    }
     els.toast.classList.toggle('err', !!isError);
+    els.toast.classList.toggle('has-act', !!action);
     els.toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, 3800);
+    toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, action ? 15000 : 3800);
   }
 
   /* --------------------------------------------------------------- modules */
@@ -196,7 +207,7 @@
 
     html += '<div class="foot-note">' + (bao
       ? 'Dossier des modules : <code>' + esc(state.folder) + '</code>'
-      : 'Version navigateur · modules intégrés le ' + esc(new Date(BOOT.builtAt || Date.now()).toLocaleDateString('fr-FR')) +
+      : (BOOT.web ? 'Version web, utilisable hors ligne' : 'Version navigateur') + ' · modules intégrés le ' + esc(new Date(BOOT.builtAt || Date.now()).toLocaleDateString('fr-FR')) +
         ' · glissez un .html sur la page pour l’essayer (non conservé)') +
       (BOOT.version ? ' · v' + esc(BOOT.version) : '') + '</div></div>';
 
@@ -308,6 +319,22 @@
       b.setAttribute('aria-pressed', String(b.dataset.accent === a));
     });
   }
+  /* Version web : la barre d'état du téléphone prend la couleur de la barre du haut
+   * (même mélange que .topbar dans app.css : 55 % --bg-panel, 45 % --bg). */
+  function syncThemeColor() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    var cs = getComputedStyle(root);
+    var rgb = function (v) {
+      var m = /^#([0-9a-f]{6})$/i.exec(v.trim());
+      return m ? [0, 2, 4].map(function (i) { return parseInt(m[1].substr(i, 2), 16); }) : null;
+    };
+    var a = rgb(cs.getPropertyValue('--bg-panel')), b = rgb(cs.getPropertyValue('--bg'));
+    if (!a || !b) return;
+    meta.content = '#' + a.map(function (v, i) {
+      return ('0' + Math.round(v * 0.55 + b[i] * 0.45).toString(16)).slice(-2);
+    }).join('');
+  }
   function applyLook(theme, accent) {
     if (theme !== undefined) {
       if (theme === 'dark') delete root.dataset.theme; else root.dataset.theme = theme;
@@ -318,6 +345,7 @@
       store.set('bao.accent', accent);
     }
     syncPop();
+    syncThemeColor();
     if (state.frame && state.current) {
       state.frame.dataset.autofocus = '';
       state.frame.srcdoc = themedHtml(state.current);
@@ -671,6 +699,46 @@
     importFiles(e.dataTransfer.files);
   });
 
+  /* ------------------------------------------------- version web (PWA) */
+  /* Le service worker (sw.js, version web seulement) garde le site en cache : il s'ouvre
+   * hors ligne, et chaque ouverture en ligne vérifie s'il existe une nouvelle version,
+   * téléchargée en arrière-plan puis utilisée au rechargement suivant. */
+  function setupPwa() {
+    syncThemeColor();
+    if (!('serviceWorker' in navigator)) return;
+    var sw = navigator.serviceWorker, hadCtrl = !!sw.controller, lastCheck = Date.now();
+    sw.register('sw.js').then(function (reg) {
+      // Application installée restée ouverte longtemps : revérifier en revenant dessus.
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
+        if (Date.now() - lastCheck < 3600e3) return;
+        lastCheck = Date.now();
+        reg.update().catch(function () {});
+      });
+    }).catch(function () { /* fichier local, navigation privée… : le site marche sans */ });
+    sw.addEventListener('controllerchange', function () {
+      if (!hadCtrl) { hadCtrl = true; toast('Prête : la Boîte à outils fonctionne maintenant hors ligne.'); return; }
+      toast('Nouvelle version téléchargée.', false, { label: 'Recharger', run: function () { location.reload(); } });
+    });
+
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferred = e;
+      els.btnInstall.hidden = false;
+    });
+    els.btnInstall.addEventListener('click', function () {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.then(function () { deferred = null; els.btnInstall.hidden = true; }, function () {});
+    });
+    window.addEventListener('appinstalled', function () {
+      deferred = null;
+      els.btnInstall.hidden = true;
+      toast('Application installée.');
+    });
+  }
+
   /* -------------------------------------------------------------- démarrage */
   window.__shell = { focusSearch: focusSearch, toggleSidebar: toggleSidebar };
   buildSwatches();
@@ -699,5 +767,6 @@
   } else {
     setModules(BOOT.modules || []);
     route();
+    if (BOOT.web) setupPwa();
   }
 })();

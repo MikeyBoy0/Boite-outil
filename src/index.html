@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boîte à outils</title>
 <link rel="icon" href="/*@FAVICON@*/">
+/*@PWA_HEAD@*/
 <script>
   /* Avant le premier rendu : appliquer le thème mémorisé, sans flash. */
   try {
@@ -54,6 +55,10 @@
         <svg class="ico-burger" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
       </button>
       <div class="crumbs" id="crumbs"></div>
+      <button type="button" class="tb-btn" id="btn-install" title="Installer la Boîte à outils comme une application" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M10 6v6"/><path d="m7.6 9.6 2.4 2.4 2.4-2.4"/></svg>
+        <span>Installer</span>
+      </button>
       <div class="tb-actions" id="tb-actions" hidden>
         <button type="button" class="tb-btn" id="btn-reload" title="Recharger le module (remet à zéro)">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.5 3.5v3.6h-3.6"/></svg>

@@ -4,6 +4,9 @@ Application **portable pour Windows** qui regroupe des modules HTML : outils ré
 système, exercices et petits jeux, dans une interface avec menu, recherche et thèmes.
 Elle fonctionne hors ligne, sans installation ni droits administrateur.
 
+**Sur téléphone, tablette ou sans rien installer : [version web](https://mikeyboy0.github.io/Boite-outil/)**
+(installable comme une application, utilisable hors ligne).
+
 Les modules suivent le même format que ceux de la plateforme ASRC : un module écrit pour
 l'une marche dans l'autre.
 
@@ -20,6 +23,33 @@ de l'exe : supprimer le dossier décompressé suffit pour tout effacer.
 Sans Windows, ou pour un essai rapide, `Boite-a-outils-navigateur.html` (également dans
 Releases) contient la même interface et tous les modules dans un seul fichier à ouvrir
 dans un navigateur.
+
+## Version web (téléphone, tablette, Chromebook…)
+
+**https://mikeyboy0.github.io/Boite-outil/**
+
+La même interface avec tous les modules, dans le navigateur. Elle s'installe comme une
+application, avec son icône sur l'écran d'accueil et sa propre fenêtre :
+
+- **Android** (Chrome) : bouton **Installer** en haut à droite, ou menu ⋮ → *Installer
+  l'application* (ou *Ajouter à l'écran d'accueil*).
+- **iPhone / iPad** (Safari) : bouton Partager → *Sur l'écran d'accueil*.
+- **Ordinateur** (Chrome, Edge) : bouton **Installer** en haut à droite, ou l'icône
+  d'installation dans la barre d'adresse. Pratique sur un PC où l'on ne peut pas lancer
+  d'exe.
+
+**Hors ligne** : après une première ouverture avec Internet, tout est gardé sur l'appareil
+(message « Prête : la Boîte à outils fonctionne maintenant hors ligne »). Les modules
+s'ouvrent ensuite sans réseau.
+
+**Mises à jour** : à chaque ouverture avec Internet, la version web vérifie s'il y a du
+nouveau et le télécharge en arrière-plan. Un message propose alors **Recharger** ;
+sinon, la nouvelle version s'affiche à l'ouverture suivante. Le site est republié tout seul
+à chaque modification des modules ou de l'interface sur `main`.
+
+Limites : un module ajouté avec « Ajouter un module » n'est pas conservé (il reste
+disponible jusqu'à la fermeture de la page), et certains modules pensés pour le clavier et
+la souris (éditeurs de schéma et de topologie, certains jeux) sont moins pratiques au doigt.
 
 ## Mettre à jour
 
@@ -132,8 +162,11 @@ modules ailleurs : `$env:BAO_MODULES = "C:\chemin\vers\modules"`.
 | `lib/parse-module.js` | lecture de l'en-tête `title / category / description` d'un module |
 | `main.js`, `preload.js` | Electron : fenêtre, dossier `modules/`, import, raccourcis |
 | `scripts/build.js` | assemble `www/index.html` (modules intégrés pour la version navigateur) |
+| `scripts/build-web.js` | construit la version web installable dans `site/` (`npm run web`) ; `src/sw.js` gère le hors ligne |
+| `scripts/serve-web.js` | sert `site/` en local pour l'essayer (`npm run web:serve`, puis http://localhost:8642/Boite-outil/) |
+| `.github/workflows/pages.yml` | publie `site/` sur GitHub Pages à chaque push sur `main` |
 | `scripts/package.js` | range le dossier portable, ajoute `modules/` et le LISEZ-MOI, crée le zip |
-| `scripts/make-icon.js` | régénère `assets/icon.png` depuis `assets/icon.svg` (`npm run icon`) |
+| `scripts/make-icon.js` | régénère `assets/icon.png` et les icônes de la version web (`assets/pwa/`) depuis `assets/icon.svg` (`npm run icon`) |
 
 ## Raccourcis
 

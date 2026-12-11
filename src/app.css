@@ -202,6 +202,10 @@ mark{ background:color-mix(in srgb, var(--amber) 30%, transparent); color:inheri
 .toast{ position:fixed; z-index:40; right:18px; bottom:18px; max-width:420px; padding:10px 14px; border:1px solid var(--line); border-left:3px solid var(--green); border-radius:9px; background:var(--bg-panel); box-shadow:0 12px 30px -12px rgba(0,0,0,.6); font-size:13px; opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity .18s, transform .18s; }
 .toast.err{ border-left-color:var(--red); }
 .toast.show{ opacity:1; transform:none; }
+.toast.has-act{ display:flex; align-items:center; gap:14px; }
+.toast.has-act.show{ pointer-events:auto; }
+.toast-act{ flex:none; margin-left:auto; padding:5px 11px; border:1px solid var(--amber); border-radius:7px; background:transparent; color:var(--amber); font:inherit; font-weight:600; cursor:pointer; }
+.toast-act:hover{ background:color-mix(in srgb, var(--amber) 14%, transparent); }
 
 /* Petit écran : le menu devient un tiroir, ouvert par le bouton burger. */
 @media (max-width:760px){

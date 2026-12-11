@@ -1,0 +1,48 @@
+# Publie la version web (PWA) sur https://mikeyboy0.github.io/Boite-outil/
+# à chaque push sur main qui touche aux modules ou à l'interface.
+# La construction n'a besoin que de Node (déjà présent sur le runner) : pas de npm install.
+name: Version web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'modules/**'
+      - 'src/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'scripts/build.js'
+      - 'scripts/build-web.js'
+      - 'package.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/build-web.js
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v5
