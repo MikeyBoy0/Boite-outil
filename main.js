@@ -13,6 +13,10 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, shell, session } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+// Le fs d'Electron traite les .asar comme des dossiers : il ouvre et verrouille
+// le app.asar d'une mise à jour décompressée, qui devient impossible à supprimer
+// (EBUSY). original-fs les voit comme de simples fichiers.
+const ofs = require('original-fs');
 const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
@@ -291,8 +295,8 @@ function extractZip(zip, dest) {
 
 /* Le dossier de l'appli dans l'archive : celui qui contient l'exe et resources/app.asar. */
 function findAppDir(dir, depth = 0) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  if (entries.some((e) => e.isFile() && /\.exe$/i.test(e.name)) && fs.existsSync(path.join(dir, 'resources', 'app.asar'))) return dir;
+  const entries = ofs.readdirSync(dir, { withFileTypes: true });
+  if (entries.some((e) => e.isFile() && /\.exe$/i.test(e.name)) && ofs.existsSync(path.join(dir, 'resources', 'app.asar'))) return dir;
   if (depth >= 2) return null;
   for (const e of entries) {
     if (!e.isDirectory()) continue;
@@ -305,7 +309,7 @@ function findAppDir(dir, depth = 0) {
 /* Les fichiers de l'appli sont verrouillés tant qu'elle tourne : un petit script
  * attend sa fermeture, recopie la nouvelle version par-dessus (les modules
  * ajoutés et le dossier donnees/ sont conservés), puis la relance. */
-function launchReplacement(srcDir, exeName) {
+function launchReplacement(srcDir, exeName, workDir) {
   const noTrailing = (p) => p.replace(/\\$/, '\\.');
   const script = [
     "$ErrorActionPreference = 'SilentlyContinue'",
@@ -323,14 +327,20 @@ function launchReplacement(srcDir, exeName) {
     "$etat = if ($ok) { 'ok' } else { 'echec' }",
     'Start-Process -FilePath $exe -ArgumentList "--maj=$etat"',
   ].join('\r\n');
-  const file = path.join(UPDATE_TMP, 'installer.ps1');
-  fs.writeFileSync(file, '\uFEFF' + script, 'utf8');
+  const file = path.join(workDir, 'installer.ps1');
+  ofs.writeFileSync(file, '\uFEFF' + script, 'utf8');
   // Lanc\u00E9 directement depuis Electron, m\u00EAme \u00AB d\u00E9tach\u00E9 \u00BB, PowerShell est tu\u00E9 \u00E0 la
   // fermeture de l'appli. Passer par \u00AB cmd start \u00BB le rend vraiment ind\u00E9pendant.
   // Les chemins Windows ne peuvent pas contenir de guillemet : on peut les entourer.
   const line = `start "" /b "${POWERSHELL}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${file}"`;
   spawn(path.join(SYSTEM32, 'cmd.exe'), ['/d', '/s', '/c', `"${line}"`],
     { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
+}
+
+/* Supprime les restes des mises à jour précédentes ; ce qui résiste (fichier
+ * encore ouvert ailleurs) sera retenté au prochain démarrage. */
+function cleanUpdateTmp() {
+  return ofs.promises.rm(UPDATE_TMP, { recursive: true, force: true, maxRetries: 2 }).catch(() => {});
 }
 
 /* expected : la version que l'utilisateur a vue et acceptée. On n'installe
@@ -345,21 +355,24 @@ async function installApp(sender, expected) {
   installing = true;
   const progress = (p) => { if (!sender.isDestroyed()) sender.send('update:progress', p); };
   try {
-    await fs.promises.rm(UPDATE_TMP, { recursive: true, force: true });
-    await fs.promises.mkdir(UPDATE_TMP, { recursive: true });
-    const zip = path.join(UPDATE_TMP, path.basename(asset.name));
+    // Un sous-dossier neuf à chaque essai : un reste verrouillé d'une tentative
+    // précédente (version 1.2.0 et avant, antivirus…) ne bloque plus rien.
+    await cleanUpdateTmp();
+    const work = path.join(UPDATE_TMP, Date.now().toString(36));
+    await ofs.promises.mkdir(work, { recursive: true });
+    const zip = path.join(work, path.basename(asset.name));
     await download(asset, zip, (received, total) => progress({ phase: 'download', received, total }));
     progress({ phase: 'extract' });
-    const out = path.join(UPDATE_TMP, 'extrait');
-    await fs.promises.mkdir(out, { recursive: true });
+    const out = path.join(work, 'extrait');
+    await ofs.promises.mkdir(out, { recursive: true });
     await extractZip(zip, out);
     const src = findAppDir(out);
     if (!src) throw new Error('Archive inattendue : application introuvable dedans.');
-    const exes = fs.readdirSync(src).filter((f) => /\.exe$/i.test(f));
+    const exes = ofs.readdirSync(src).filter((f) => /\.exe$/i.test(f));
     const exeName = exes.find((f) => f.toLowerCase() === path.basename(process.execPath).toLowerCase()) || exes[0];
-    await fs.promises.rm(zip, { force: true });
+    await ofs.promises.rm(zip, { force: true });
     progress({ phase: 'restart' });
-    launchReplacement(src, exeName);
+    launchReplacement(src, exeName, work);
     setTimeout(() => app.quit(), 400);
     return true;
   } catch (err) {
@@ -484,7 +497,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     createWindow();
     // Restes d'une mise à jour précédente (archive décompressée, script).
-    setTimeout(() => { if (!installing) fs.rm(UPDATE_TMP, { recursive: true, force: true }, () => {}); }, 8000);
+    setTimeout(() => { if (!installing) cleanUpdateTmp(); }, 8000);
   });
 
   app.on('window-all-closed', () => app.quit());

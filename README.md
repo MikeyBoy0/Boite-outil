@@ -39,9 +39,10 @@ pastille apparaît sur le bouton. Cette vérification se coupe dans le même pan
 Il faut une connexion à Internet pour la mise à jour. Le reste de l'application fonctionne
 hors ligne.
 
-> **Depuis la 1.1.0 ou la 1.1.1** : leur bouton « Mettre à jour l'application » ferme
-> l'application sans la remplacer. Téléchargez la 1.2.0 une fois à la main depuis
-> Releases : les mises à jour suivantes se font ensuite toutes seules.
+> **Depuis une version plus ancienne que la 1.2.1** : son bouton « Mettre à jour
+> l'application » échoue (fermeture sans remplacement, ou erreur EBUSY). Téléchargez la
+> 1.2.1 une fois à la main depuis Releases : les mises à jour suivantes se font ensuite
+> toutes seules.
 
 ## Vérifier le téléchargement
 
@@ -51,13 +52,13 @@ L'application n'est pas signée numériquement : Windows SmartScreen peut affich
 son empreinte SHA-256 :
 
 ```powershell
-Get-FileHash .\Boite-a-outils-1.2.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Boite-a-outils-1.2.1-win-x64.zip -Algorithm SHA256
 ```
 
-| Fichier (version 1.2.0) | SHA-256 |
+| Fichier (version 1.2.1) | SHA-256 |
 |---|---|
-| `Boite-a-outils-1.2.0-win-x64.zip` | `1fa680e1f73f933b42fc64c4f82bd7b55d594ac0341f071414c0b6e90e548ba2` |
-| `Boite-a-outils-navigateur.html` | `1132b8b318f3d9865788767f13dd9f64567e5a2adb8958bac4a20494598f7420` |
+| `Boite-a-outils-1.2.1-win-x64.zip` | `e2959cc883704c70886262440b9a9b2573fddd053c9ddb72a7bac4c7c8e03958` |
+| `Boite-a-outils-navigateur.html` | `025879095681aebbe6193d8ff73313b678d1830d59b58ad7aeddd1887c6f7647` |
 
 Les empreintes de chaque version sont aussi dans ses notes de version et dans le fichier
 `SHA256SUMS.txt` joint à la release. La mise à jour intégrée fait cette vérification
